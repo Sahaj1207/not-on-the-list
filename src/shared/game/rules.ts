@@ -79,6 +79,12 @@ const PATTERN_WORDS: Record<string, string> = {
   spots: 'spotty',
 };
 
+const HAS_WORDS: Record<Optional, [string, string]> = {
+  hat: ['wear a hat', "don't wear a hat"],
+  eyewear: ['wear eyewear', "don't wear any eyewear"],
+  holding: ['carry something', "don't carry anything"],
+};
+
 const plural = (n: number) => (n === 1 ? 'accessory' : 'accessories');
 
 /** Verb phrase for a literal, e.g. "wear a crown" / "aren't blue". */
@@ -99,14 +105,7 @@ export const describeLiteral = (lit: Literal): string => {
           return `${no ? "aren't" : 'are'} ${atom.value}`;
       }
     case 'has':
-      switch (atom.feature) {
-        case 'hat':
-          return no ? "don't wear a hat" : 'wear a hat';
-        case 'eyewear':
-          return no ? "don't wear any eyewear" : 'wear eyewear';
-        case 'holding':
-          return no ? "don't carry anything" : 'carry something';
-      }
+      return HAS_WORDS[atom.feature][no ? 1 : 0];
     case 'count':
       if (atom.op === 'eq')
         return `${no ? "don't have" : 'have'} exactly ${atom.n} ${plural(atom.n)}`;
