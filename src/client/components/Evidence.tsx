@@ -43,7 +43,7 @@ const Shelf = ({
           <GuestArt guest={v.guest} className="w-11 h-auto" />
           {v.said !== v.admitted && (
             <span
-              className="absolute -top-0.5 -right-0.5 w-3 h-3 rounded-full bg-out border-2 border-night-2"
+              className="absolute bottom-0 right-0 w-3 h-3 rounded-full bg-out border-2 border-night-2"
               title="You got this one wrong"
             />
           )}

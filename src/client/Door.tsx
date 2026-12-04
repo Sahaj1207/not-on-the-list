@@ -1,30 +1,31 @@
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
-import { buildExam, EXAM_LENGTH, LINE_LENGTH, TIER_NAMES, type Night } from '../shared/game/daily';
-import {
-  canCallIt,
-  currentGuest,
-  FAILED_CALL_PENALTY,
-  initialPlay,
-  lineExhausted,
-  MIN_GUESTS_BEFORE_CALL,
-  playReducer,
-  type PlayState,
-} from '../shared/game/play';
-import { seeded } from '../shared/game/random';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { Ending, InitResponse, Me, MoveRequest, PublicPlay } from '../shared/api';
+import { EXAM_LENGTH, LINE_LENGTH, TIER_NAMES } from '../shared/game/daily';
+import { FAILED_CALL_PENALTY, MIN_GUESTS_BEFORE_CALL } from '../shared/game/play';
 import { Evidence } from './components/Evidence';
 import { Owner, type Mood } from './components/Owner';
 import { ResultCard } from './components/ResultCard';
+import { Rope } from './components/Rope';
 import { SwipeCard, type Leaving } from './components/SwipeCard';
+import type { Backend } from './lib/backend';
 
 const LEAVE_MS = 240;
 
 const vary = (n: number, options: string[]) => options[n % options.length] ?? '';
 
-const ownerSays = (s: PlayState): { mood: Mood; line: string } => {
-  const n = s.history.length;
-  if (s.phase === 'exam')
-    return { mood: 'smug', line: s.examAnswers.length === 0 ? `Prove it. ${EXAM_LENGTH} guests, no help from me.` : `${EXAM_LENGTH - s.examAnswers.length} to go…` };
-  const f = s.feedback;
+const ownerSays = (p: PublicPlay): { mood: Mood; line: string } => {
+  const n = p.history.length;
+  if (p.phase === 'exam')
+    return {
+      mood: 'smug',
+      line:
+        p.examAt === 0
+          ? p.lineAt >= LINE_LENGTH
+            ? `That's the whole line. Prove it: ${EXAM_LENGTH} guests, no help.`
+            : `Prove it. ${EXAM_LENGTH} guests, no help from me.`
+          : `${EXAM_LENGTH - p.examAt} to go…`,
+    };
+  const f = p.feedback;
   if (!f)
     return n === 0
       ? { mood: 'neutral', line: "Tonight's list is secret. Work it out." }
@@ -39,47 +40,74 @@ const ownerSays = (s: PlayState): { mood: Mood; line: string } => {
         ? { mood: 'cross', line: vary(n, ['Hey! They were on the list!', 'You turned away a VIP!']) }
         : { mood: 'cross', line: vary(n, ["They're NOT on the list!", 'Who let THEM in?']) };
     case 'examFailed':
-      return {
-        mood: 'cross',
-        line: `${f.wrong} wrong. Back to the door (+${FAILED_CALL_PENALTY}).`,
-      };
+      return { mood: 'cross', line: `${f.wrong} wrong. Back to the door (+${FAILED_CALL_PENALTY}).` };
   }
 };
 
-export const Door = ({ night, onShare }: { night: Night; onShare: (text: string) => void }) => {
-  const reducer = useMemo(() => playReducer(night.rule, night.line), [night]);
-  const [state, dispatch] = useReducer(reducer, undefined, initialPlay);
+export const Door = ({
+  backend,
+  initial,
+  onToast,
+}: {
+  backend: Backend;
+  initial: InitResponse;
+  onToast: (text: string) => void;
+}) => {
+  const { night } = initial;
+  const [play, setPlay] = useState<PublicPlay>(initial.play);
+  const [ending, setEnding] = useState<Ending | null>(initial.ending);
+  const [me, setMe] = useState<Me>(initial.me);
   const [leaving, setLeaving] = useState<Leaving>(null);
-  const timer = useRef<number | null>(null);
+  const [busy, setBusy] = useState(false);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
-  const guest = currentGuest(state, night.line);
-
-  const commit = useCallback(
-    (said: boolean) => {
-      if (leaving || !guest) return;
-      setLeaving(said ? 'in' : 'out');
-      timer.current = window.setTimeout(() => {
-        dispatch(state.phase === 'exam' ? { type: 'answer', said } : { type: 'judge', said });
-        setLeaving(null);
-      }, LEAVE_MS);
+  const send = useCallback(
+    async (m: MoveRequest, animate: Leaving) => {
+      if (busy) return;
+      setBusy(true);
+      if (animate) setLeaving(animate);
+      const wait = new Promise((r) => setTimeout(r, animate ? LEAVE_MS : 0));
+      try {
+        const [res] = await Promise.all([backend.move(m), wait]);
+        if (!mounted.current) return;
+        setPlay(res.play);
+        setEnding(res.ending);
+        setMe(res.me);
+      } catch (e) {
+        onToast(e instanceof Error ? e.message : 'Something went wrong');
+      } finally {
+        if (mounted.current) {
+          setLeaving(null);
+          setBusy(false);
+        }
+      }
     },
-    [leaving, guest, state.phase]
+    [backend, busy, onToast]
   );
 
-  const callIt = useCallback(() => {
-    const seen = state.history.map((v) => ({ guest: v.guest, admitted: v.admitted }));
-    const rng = seeded(`${night.dateKey}:exam:${state.failedCalls}:${state.lineAt}`);
-    dispatch({ type: 'callIt', exam: buildExam(rng, night.rule, seen) });
-  }, [state.history, state.failedCalls, state.lineAt, night]);
+  const { current, phase } = play;
+  const commit = useCallback(
+    (said: boolean) => {
+      if (!current || phase === 'done') return;
+      void send({ type: phase === 'exam' ? 'answer' : 'judge', said }, said ? 'in' : 'out');
+    },
+    [current, phase, send]
+  );
+
+  const callIt = useCallback(() => void send({ type: 'callIt' }, null), [send]);
 
   // When the line runs out, the exam starts by itself.
   useEffect(() => {
-    if (state.phase === 'line' && lineExhausted(state)) callIt();
-  }, [state, callIt]);
-
-  useEffect(() => () => {
-    if (timer.current) clearTimeout(timer.current);
-  }, []);
+    if (play.phase !== 'line' || play.lineAt < LINE_LENGTH || busy) return;
+    const t = window.setTimeout(callIt, 0);
+    return () => window.clearTimeout(t);
+  }, [play, busy, callIt]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -90,9 +118,10 @@ export const Door = ({ night, onShare }: { night: Night; onShare: (text: string)
     return () => window.removeEventListener('keydown', onKey);
   }, [commit]);
 
-  const owner = ownerSays(state);
-  const inExam = state.phase === 'exam';
-  const firstGuest = state.history.length === 0 && state.phase === 'line';
+  const owner = ownerSays(play);
+  const inExam = play.phase === 'exam';
+  const firstGuest = play.history.length === 0 && play.phase === 'line';
+  const canCall = play.phase === 'line' && play.lineAt >= MIN_GUESTS_BEFORE_CALL;
 
   return (
     <div className="h-full flex flex-col max-w-[480px] mx-auto">
@@ -101,22 +130,38 @@ export const Door = ({ night, onShare }: { night: Night; onShare: (text: string)
           <h1 className="neon neon-flicker text-lg leading-none">Not On The List</h1>
           <p className="text-[11px] font-bold text-muted mt-1">
             Night #{night.number} · {TIER_NAMES[night.tier]}
+            {!night.isToday && ' · past night'}
           </p>
         </div>
-        {state.phase !== 'done' && (
+        {play.phase !== 'done' ? (
           <div className="text-right">
             <p className="text-[11px] font-bold uppercase tracking-wider text-muted">{inExam ? 'Exam' : 'Guest'}</p>
             <p className="font-display text-lg leading-none">
-              {inExam ? `${state.examAnswers.length + 1}/${EXAM_LENGTH}` : `${Math.min(state.lineAt + 1, LINE_LENGTH)}/${LINE_LENGTH}`}
+              {inExam ? `${play.examAt + 1}/${EXAM_LENGTH}` : `${Math.min(play.lineAt + 1, LINE_LENGTH)}/${LINE_LENGTH}`}
             </p>
           </div>
+        ) : (
+          me.streak > 0 && (
+            <p className="font-display text-lg" title="Your streak">
+              🔥{me.streak}
+            </p>
+          )
         )}
       </header>
 
-      {state.phase === 'done' ? (
-        <div className="flex-1 flex flex-col justify-center pt-10 pb-3 gap-4 overflow-y-auto">
-          <ResultCard night={night} state={state} onShare={onShare} />
-          <Evidence history={state.history} />
+      {play.phase === 'done' && ending ? (
+        <div className="flex-1 flex flex-col pt-10 pb-3 gap-4 overflow-y-auto">
+          <ResultCard
+            night={night}
+            outcome={play.outcome}
+            failedCalls={play.failedCalls}
+            ending={ending}
+            me={me}
+            backend={backend}
+            onToast={onToast}
+            onCommented={() => setEnding({ ...ending, commented: true })}
+          />
+          <Evidence history={play.history} />
         </div>
       ) : (
         <>
@@ -133,9 +178,9 @@ export const Door = ({ night, onShare }: { night: Night; onShare: (text: string)
             }}
           >
             <Rope />
-            {guest && (
-              <div key={`${state.phase}-${state.history.length}-${state.examAnswers.length}`} className="pop-in relative z-10 mb-3">
-                <SwipeCard guest={guest} leaving={leaving} disabled={false} onCommit={commit} />
+            {play.current && (
+              <div key={`${play.phase}-${play.history.length}-${play.examAt}`} className="pop-in relative z-10 mb-3">
+                <SwipeCard guest={play.current} leaving={leaving} disabled={busy} onCommit={commit} />
               </div>
             )}
             {firstGuest && !leaving && (
@@ -149,7 +194,7 @@ export const Door = ({ night, onShare }: { night: Night; onShare: (text: string)
             <button
               className="rounded-2xl bg-out text-ink font-display text-lg py-3 shadow-[0_4px_0_#a83a3a] active:translate-y-1 active:shadow-none transition-transform disabled:opacity-50"
               onClick={() => commit(false)}
-              disabled={!!leaving}
+              disabled={busy}
               aria-label="Turn away (left arrow)"
             >
               ✕ Nope
@@ -157,7 +202,7 @@ export const Door = ({ night, onShare }: { night: Night; onShare: (text: string)
             <button
               className="rounded-2xl bg-in text-ink font-display text-lg py-3 shadow-[0_4px_0_#1f8a5c] active:translate-y-1 active:shadow-none transition-transform disabled:opacity-50"
               onClick={() => commit(true)}
-              disabled={!!leaving}
+              disabled={busy}
               aria-label="Let in (right arrow)"
             >
               ✓ Let in
@@ -165,42 +210,23 @@ export const Door = ({ night, onShare }: { night: Night; onShare: (text: string)
           </div>
 
           <div className="px-3 pt-2 pb-2 h-[52px]">
-            {state.phase === 'line' && (
+            {play.phase === 'line' && (
               <button
                 className="w-full h-full rounded-2xl border-2 border-dashed font-extrabold text-[15px] transition-colors disabled:opacity-40 disabled:cursor-not-allowed enabled:border-neon-2 enabled:text-neon-2 enabled:hover:bg-neon-2/10 border-muted/40 text-muted"
                 onClick={callIt}
-                disabled={!canCallIt(state)}
+                disabled={!canCall || busy}
               >
-                {canCallIt(state)
-                  ? "🔑 I've cracked the rule"
-                  : `🔑 Call it after ${MIN_GUESTS_BEFORE_CALL - state.lineAt} more`}
+                {canCall ? "🔑 I've cracked the rule" : `🔑 Call it after ${MIN_GUESTS_BEFORE_CALL - play.lineAt} more`}
               </button>
             )}
-            {inExam && (
-              <p className="text-center text-sm font-bold text-neon-2 pt-3">No feedback until the end. Trust your rule.</p>
-            )}
+            {inExam && <p className="text-center text-sm font-bold text-neon-2 pt-3">No feedback until the end. Trust your rule.</p>}
           </div>
 
           <div className="pb-3">
-            <Evidence history={state.history} />
+            <Evidence history={play.history} />
           </div>
         </>
       )}
     </div>
   );
 };
-
-/** Brass posts and a velvet rope behind the guest's feet. */
-const Rope = () => (
-  <svg viewBox="0 0 400 80" className="absolute bottom-0 left-0 w-full h-[70px]" preserveAspectRatio="none" aria-hidden="true">
-    <path d="M30 34 Q120 74 200 40 Q280 74 370 34" stroke="#7d0f28" strokeWidth={11} fill="none" strokeLinecap="round" />
-    <path d="M30 32 Q120 72 200 38 Q280 72 370 32" stroke="var(--color-velvet)" strokeWidth={7} fill="none" strokeLinecap="round" />
-    {[30, 370].map((x) => (
-      <g key={x}>
-        <rect x={x - 5} y={30} width={10} height={46} rx={3} fill="var(--color-brass)" stroke="#1b1030" strokeWidth={2.5} />
-        <circle cx={x} cy={26} r={9} fill="var(--color-brass)" stroke="#1b1030" strokeWidth={2.5} />
-        <rect x={x - 12} y={72} width={24} height={7} rx={3} fill="var(--color-brass)" stroke="#1b1030" strokeWidth={2.5} />
-      </g>
-    ))}
-  </svg>
-);

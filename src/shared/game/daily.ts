@@ -251,9 +251,13 @@ export type Night = {
   line: Guest[];
 };
 
-export const nightFor = (dateKey: string): Night => {
+/**
+ * The night for a date. `salt` is a secret kept per community on the server,
+ * so the public source code cannot be used to work out tonight's rule.
+ */
+export const nightFor = (dateKey: string, salt = ''): Night => {
   const tier = tierFor(dateKey);
-  const rng = seeded(`notonthelist:${dateKey}`);
+  const rng = seeded(`notonthelist:${dateKey}${salt ? `:${salt}` : ''}`);
   const rule = pickRule(rng, tier);
   return {
     dateKey,

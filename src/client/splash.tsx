@@ -1,60 +1,76 @@
 import './index.css';
 
-import { navigateTo } from '@devvit/web/client';
-import { context, requestExpandedMode } from '@devvit/web/client';
-import { StrictMode } from 'react';
+import { StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
+import type { SplashResponse } from '../shared/api';
+import { TIER_NAMES } from '../shared/game/daily';
+import { GuestArt } from './components/GuestArt';
+import { Rope } from './components/Rope';
+import { getBackend } from './lib/backend';
+import { openGame } from './lib/platform';
 
+const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+/** The post as it appears in the feed: fast, one clear action. */
 export const Splash = () => {
+  const [data, setData] = useState<SplashResponse | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    void getBackend()
+      .then((b) => b.splash())
+      .then(setData)
+      .catch(() => setFailed(true));
+  }, []);
+
+  const day = data ? WEEKDAYS[new Date(`${data.night.dateKey}T00:00:00Z`).getUTCDay()] : '';
+  const result = data?.myResult;
+  const stats = data?.stats;
+
   return (
-    <div className="flex relative flex-col justify-center items-center min-h-screen gap-4 bg-white dark:bg-gray-900">
-      <img
-        className="object-contain w-1/2 max-w-[250px] mx-auto"
-        src="/snoo.png"
-        alt="Snoo"
-      />
-      <div className="flex flex-col items-center gap-2">
-        <h1 className="text-2xl font-bold text-center text-gray-900 dark:text-white">
-          Hey {context.username ?? 'user'} 👋
-        </h1>
-        <p className="text-base text-center text-gray-600 dark:text-gray-300">
-          Edit{' '}
-          <span className="bg-[#e5ebee] dark:bg-gray-700 px-1 py-0.5 rounded">
-            src/client/splash.tsx
-          </span>{' '}
-          to get started.
+    <div className="h-full flex flex-col items-center justify-between py-4 px-4 overflow-hidden select-none"
+      style={{ background: 'radial-gradient(ellipse at 50% 75%, rgba(255,79,163,0.25), transparent 65%), var(--color-night)' }}
+    >
+      <div className="text-center">
+        <h1 className="neon neon-flicker text-[26px] leading-none">Not On The List</h1>
+        <p className="text-xs font-bold text-muted mt-1.5 h-4">
+          {data && `Night #${data.night.number} · ${day} · ${TIER_NAMES[data.night.tier]}`}
         </p>
       </div>
-      <div className="flex items-center justify-center mt-5">
-        <button
-          className="flex items-center justify-center bg-[#d93900] dark:bg-orange-600 text-white w-auto h-10 rounded-full cursor-pointer transition-colors px-4 hover:bg-[#c23300] dark:hover:bg-orange-700"
-          onClick={(e) => requestExpandedMode(e.nativeEvent, 'game')}
-        >
-          Tap to Start
-        </button>
+
+      <div className="relative w-full max-w-[340px] flex-1 min-h-[110px] flex items-end justify-center">
+        <Rope />
+        {data && <GuestArt guest={data.firstGuest} className="relative z-10 h-[min(150px,38vh)] w-auto mb-2 bob" />}
+        <div className="absolute top-1 left-1/2 -translate-x-1/2 bg-cream text-ink text-[13px] font-bold rounded-2xl px-3 py-1 whitespace-nowrap shadow-[0_3px_0_rgba(0,0,0,0.35)]">
+          {result ? 'Back tomorrow, boss.' : 'Who gets in tonight? Only the owner knows.'}
+        </div>
       </div>
-      <footer className="absolute bottom-4 left-1/2 -translate-x-1/2 flex gap-3 text-[0.8em] text-gray-600 dark:text-gray-400">
+
+      <div className="w-full max-w-[340px] text-center">
+        <p className="text-[13px] text-muted font-bold mb-2 h-5">
+          {failed
+            ? 'Could not reach the door. Pull to refresh.'
+            : stats && stats.plays > 0
+              ? `${stats.plays} bouncer${stats.plays === 1 ? '' : 's'} tonight · ${Math.round((stats.cracked / stats.plays) * 100)}% cracked it`
+              : data
+                ? 'Be the first at the door tonight'
+                : ''}
+        </p>
         <button
-          className="cursor-pointer hover:text-gray-900 dark:hover:text-white transition-colors"
-          onClick={() => navigateTo('https://developers.reddit.com/docs')}
+          className="w-full rounded-2xl bg-neon text-ink font-display text-xl py-3 shadow-[0_5px_0_#a32067] active:translate-y-1 active:shadow-none transition-transform disabled:opacity-60"
+          onClick={(e) => openGame(e.nativeEvent)}
+          disabled={!data}
         >
-          Docs
+          {result
+            ? result.outcome === 'cracked'
+              ? `Cracked in ${result.score} · See results`
+              : 'Busted · See results'
+            : 'Work the door'}
         </button>
-        <span className="text-gray-300 dark:text-gray-600">|</span>
-        <button
-          className="cursor-pointer hover:text-gray-900 dark:hover:text-white transition-colors"
-          onClick={() => navigateTo('https://www.reddit.com/r/Devvit')}
-        >
-          r/Devvit
-        </button>
-        <span className="text-gray-300 dark:text-gray-600">|</span>
-        <button
-          className="cursor-pointer hover:text-gray-900 dark:hover:text-white transition-colors"
-          onClick={() => navigateTo('https://discord.com/invite/R7yu2wh9Qz')}
-        >
-          Discord
-        </button>
-      </footer>
+        {data && data.me.streak > 0 && (
+          <p className="text-xs font-bold text-neon-2 mt-2">🔥 {data.me.streak}-night streak · {data.me.title}</p>
+        )}
+      </div>
     </div>
   );
 };

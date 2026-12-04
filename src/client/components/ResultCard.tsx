@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
-import type { Night } from '../../shared/game/daily';
+import { useEffect, useState, type MouseEvent } from 'react';
+import type { Ending, Me, NightInfo } from '../../shared/api';
+import { FAILED_CALL_PENALTY } from '../../shared/game/play';
 import { TIER_NAMES } from '../../shared/game/daily';
-import { resultGrid, score, type PlayState } from '../../shared/game/play';
-import { describeRule } from '../../shared/game/rules';
+import type { Backend } from '../lib/backend';
+import { copyText, mayCommentAsUser } from '../lib/platform';
 import { OwnerFace } from './Owner';
 
 const untilMidnightUtc = (): string => {
@@ -12,30 +13,58 @@ const untilMidnightUtc = (): string => {
   return `${Math.floor(mins / 60)}h ${mins % 60}m`;
 };
 
-export const shareText = (night: Night, s: PlayState): string => {
-  const head =
-    s.outcome === 'cracked'
-      ? `Not On The List #${night.number} 🚪 cracked in ${score(s)}`
-      : `Not On The List #${night.number} 🚪 busted`;
-  return `${head}\n${resultGrid(s)}`;
-};
-
 export const ResultCard = ({
   night,
-  state,
-  onShare,
+  outcome,
+  failedCalls,
+  ending,
+  me,
+  backend,
+  onToast,
+  onCommented,
 }: {
-  night: Night;
-  state: PlayState;
-  onShare: (text: string) => void;
+  night: NightInfo;
+  outcome: 'cracked' | 'busted' | null;
+  failedCalls: number;
+  ending: Ending;
+  me: Me;
+  backend: Backend;
+  onToast: (text: string) => void;
+  onCommented: () => void;
 }) => {
   const [countdown, setCountdown] = useState(untilMidnightUtc);
+  const [posting, setPosting] = useState(false);
   useEffect(() => {
     const t = setInterval(() => setCountdown(untilMidnightUtc()), 30_000);
     return () => clearInterval(t);
   }, []);
 
-  const cracked = state.outcome === 'cracked';
+  const cracked = outcome === 'cracked';
+  const others = ending.stats.plays - 1;
+
+  const postComment = async (e: MouseEvent) => {
+    if (posting) return;
+    setPosting(true);
+    try {
+      if (!(await mayCommentAsUser(e.nativeEvent))) {
+        onToast('No permission to comment. Copied your result instead.');
+        await copyText(ending.shareText);
+        return;
+      }
+      const res = await backend.comment();
+      onToast(res.message);
+      if (res.ok || res.message === 'Already posted') onCommented();
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'Could not post');
+    } finally {
+      setPosting(false);
+    }
+  };
+
+  const copy = async () => {
+    onToast((await copyText(ending.shareText)) ? 'Copied your result' : ending.shareText);
+  };
+
   return (
     <div className="pop-in mx-3 rounded-3xl bg-plum border-2 border-plum-2 p-5 text-center shadow-[0_8px_0_rgba(0,0,0,0.35)]">
       <OwnerFace mood={cracked ? 'pleased' : 'smug'} className="w-16 h-16 mx-auto -mt-12 bob" />
@@ -45,31 +74,73 @@ export const ResultCard = ({
       <h2 className="neon text-3xl mt-1">{cracked ? 'Cracked!' : 'Busted'}</h2>
       {cracked && (
         <p className="text-lg font-extrabold mt-1">
-          in <span className="text-neon-2">{score(state)}</span> guests
-          {state.failedCalls > 0 && (
-            <span className="text-muted font-bold text-sm"> (incl. +{state.failedCalls * 3} for wrong calls)</span>
+          in <span className="text-neon-2">{ending.score}</span> guests
+          {failedCalls > 0 && (
+            <span className="text-muted font-bold text-sm"> (incl. +{failedCalls * FAILED_CALL_PENALTY} for wrong calls)</span>
           )}
+        </p>
+      )}
+      {cracked && others > 0 && (
+        <p className="text-sm font-bold text-muted mt-1">
+          Better than <span className="text-cream">{ending.beat}%</span> of tonight's {others} other bouncer{others === 1 ? '' : 's'}
         </p>
       )}
 
       <div className="mt-4 rounded-2xl bg-night-2 px-4 py-3">
         <p className="text-[11px] uppercase tracking-widest font-bold text-muted">Tonight's list</p>
-        <p className="text-base font-extrabold mt-0.5">{describeRule(night.rule)}</p>
+        <p className="text-base font-extrabold mt-0.5">{ending.ruleText}</p>
       </div>
 
-      <p className="mt-4 text-xl tracking-tight break-all" aria-label="Your result grid">
-        {resultGrid(state)}
+      <p className="mt-3 text-xl tracking-tight break-all" aria-label="Your result grid">
+        {ending.grid}
       </p>
 
-      <button
-        className="mt-4 w-full rounded-2xl bg-neon text-ink font-display text-lg py-3 shadow-[0_4px_0_#a32067] active:translate-y-1 active:shadow-none transition-transform"
-        onClick={() => onShare(shareText(night, state))}
-      >
-        Share result
-      </button>
+      <div className="mt-3 flex justify-center gap-4 text-sm font-bold">
+        <span title="Daily streak">🔥 {me.streak} streak</span>
+        <span className="text-muted">·</span>
+        <span title="Your door title">🚪 {me.title}</span>
+      </div>
+
+      {ending.leaders.length > 0 && <Leaders ending={ending} me={me} />}
+
+      <div className="mt-4 grid grid-cols-[1fr_auto] gap-2">
+        <button
+          className="rounded-2xl bg-neon text-ink font-display text-base py-3 shadow-[0_4px_0_#a32067] active:translate-y-1 active:shadow-none transition-transform disabled:opacity-60"
+          onClick={(e) => void postComment(e)}
+          disabled={posting || ending.commented}
+        >
+          {ending.commented ? 'Posted ✓' : posting ? 'Posting…' : 'Post result to comments'}
+        </button>
+        <button
+          className="rounded-2xl bg-plum-2 text-cream font-extrabold text-sm px-4 py-3 border-2 border-muted/30 active:translate-y-0.5"
+          onClick={() => void copy()}
+          aria-label="Copy result"
+        >
+          Copy
+        </button>
+      </div>
       <p className="mt-3 text-sm text-muted">
         New list in <span className="font-extrabold text-cream">{countdown}</span>
       </p>
     </div>
   );
 };
+
+const Leaders = ({ ending, me }: { ending: Ending; me: Me }) => (
+  <div className="mt-4 rounded-2xl bg-night-2 px-4 py-2 text-left">
+    <p className="text-[11px] uppercase tracking-widest font-bold text-muted mb-1">Tonight's sharpest</p>
+    <ol className="text-sm">
+      {ending.leaders.map((l, i) => (
+        <li
+          key={l.username}
+          className={`flex justify-between py-0.5 ${l.username === me.username ? 'text-neon-2 font-extrabold' : ''}`}
+        >
+          <span>
+            {['🥇', '🥈', '🥉'][i] ?? `${i + 1}.`} u/{l.username}
+          </span>
+          <span className="font-bold">{l.score}</span>
+        </li>
+      ))}
+    </ol>
+  </div>
+);

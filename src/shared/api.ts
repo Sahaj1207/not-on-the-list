@@ -1,18 +1,80 @@
+import type { Tier } from './game/daily.ts';
+import type { Guest } from './game/guest.ts';
+import type { Feedback, Verdict } from './game/play.ts';
+
+// Everything the client and server say to each other. The secret rule never
+// leaves the server until the night is over.
+
+export type NightInfo = {
+  dateKey: string;
+  number: number;
+  tier: Tier;
+  isToday: boolean;
+};
+
+/** What the player may see of their game. No future verdicts, no rule. */
+export type PublicPlay = {
+  phase: 'line' | 'exam' | 'done';
+  lineAt: number;
+  history: Verdict[];
+  current: Guest | null;
+  examAt: number;
+  failedCalls: number;
+  outcome: 'cracked' | 'busted' | null;
+  feedback: Feedback;
+};
+
+export type NightStats = {
+  plays: number;
+  cracked: number;
+  /** How many players cracked it in each number of guests (index = guests). */
+  histogram: number[];
+};
+
+export type LeaderRow = { username: string; score: number };
+
+export type Me = {
+  username: string | null;
+  streak: number;
+  bestStreak: number;
+  cracked: number;
+  title: string;
+};
+
+export type Ending = {
+  ruleText: string;
+  score: number;
+  grid: string;
+  shareText: string;
+  /** Share of tonight's players this score beat, 0–100. */
+  beat: number;
+  stats: NightStats;
+  leaders: LeaderRow[];
+  commented: boolean;
+};
+
 export type InitResponse = {
-  type: 'init';
-  postId: string;
-  count: number;
-  username: string;
+  night: NightInfo;
+  play: PublicPlay;
+  me: Me;
+  ending: Ending | null;
 };
 
-export type IncrementResponse = {
-  type: 'increment';
-  postId: string;
-  count: number;
+export type SplashResponse = {
+  night: NightInfo;
+  firstGuest: Guest;
+  stats: NightStats;
+  me: Me;
+  myResult: { outcome: 'cracked' | 'busted'; score: number } | null;
 };
 
-export type DecrementResponse = {
-  type: 'decrement';
-  postId: string;
-  count: number;
-};
+export type MoveRequest =
+  | { type: 'judge'; said: boolean }
+  | { type: 'callIt' }
+  | { type: 'answer'; said: boolean };
+
+export type MoveResponse = { play: PublicPlay; ending: Ending | null; me: Me };
+
+export type CommentResponse = { ok: boolean; message: string };
+
+export type ErrorResponse = { status: 'error'; message: string };
