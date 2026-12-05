@@ -91,21 +91,26 @@ api.post('/move', async (c) => {
 api.post('/comment', async (c) => {
   const who = await whoAmI();
   if (!who || !context.postId) return fail(c, 401, 'Log in to comment');
+  const postId = context.postId;
   const dateKey = postDateKey();
-  const state = await finishedState(redisStore, dateKey, who.userKey);
-  if (state.phase !== 'done') return fail(c, 400, 'Finish the night first');
-  if (!(await claimComment(redisStore, dateKey, who.userKey)))
-    return c.json<CommentResponse>({ ok: false, message: 'Already posted' });
   try {
-    await reddit.submitComment({
-      id: context.postId,
-      text: shareTextFor(await nightOf(redisStore, dateKey), state),
-      runAs: 'USER',
-    });
+    const state = await finishedState(redisStore, dateKey, who.userKey);
+    if (state.phase !== 'done') return fail(c, 400, 'Finish the night first');
+    if (!(await claimComment(redisStore, dateKey, who.userKey)))
+      return c.json<CommentResponse>({ ok: false, message: 'Already posted' });
+    try {
+      await reddit.submitComment({
+        id: postId,
+        text: shareTextFor(await nightOf(redisStore, dateKey), state),
+        runAs: 'USER',
+      });
+    } catch (e) {
+      await releaseComment(redisStore, dateKey, who.userKey);
+      throw e;
+    }
     return c.json<CommentResponse>({ ok: true, message: 'Posted to the comments!' });
   } catch (e) {
     console.error('comment failed', e);
-    await releaseComment(redisStore, dateKey, who.userKey);
     return fail(c, 500, 'Could not post the comment');
   }
 });

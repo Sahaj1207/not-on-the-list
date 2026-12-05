@@ -111,3 +111,12 @@ test('a comment can be claimed once, and again after a failed post', async () =>
   await releaseComment(store, D1, 'u1');
   assert.equal(await claimComment(store, D1, 'u1'), true);
 });
+
+test('a blank marker left by an older version does not block the comment', async () => {
+  const store = freshStore();
+  await store.set('commented:2026-12-08:u1', '');
+  assert.equal(await claimComment(store, D1, 'u1'), true);
+  assert.equal(await claimComment(store, D1, 'u1'), false);
+  await store.set('commented:2026-12-08:u2', '1');
+  assert.equal(await claimComment(store, D1, 'u2'), false);
+});

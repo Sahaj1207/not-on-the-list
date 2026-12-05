@@ -109,7 +109,17 @@ const keys = {
 };
 
 /** True for exactly one caller, even when requests race. */
-const claimOnce = async (store: Store, key: string): Promise<boolean> => (await store.incrBy(key, 1)) === 1;
+const claimOnce = async (store: Store, key: string): Promise<boolean> => {
+  try {
+    return (await store.incrBy(key, 1)) === 1;
+  } catch {
+    // An older version stored '' or '1' here, which Redis cannot count on.
+    const legacy = await store.get(key);
+    const taken = legacy === '1';
+    await store.set(key, taken ? '1' : '0');
+    return taken ? false : (await store.incrBy(key, 1)) === 1;
+  }
+};
 
 const readJson = async <T>(store: Store, key: string, fallback: () => T): Promise<T> => {
   const raw = await store.get(key);

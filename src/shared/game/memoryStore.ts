@@ -11,7 +11,10 @@ export const memoryStore = (): Store => {
       kv.set(k, v);
     },
     incrBy: async (k, by) => {
-      const v = Number(kv.get(k) ?? 0) + by;
+      const raw = kv.get(k) ?? '0';
+      // Like Redis: only whole numbers can be counted.
+      if (!/^-?\d+$/.test(raw)) throw new Error('value is not an integer or out of range');
+      const v = Number(raw) + by;
       kv.set(k, String(v));
       return v;
     },
