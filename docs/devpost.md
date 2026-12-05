@@ -79,9 +79,10 @@ The game knows every theory you could hold, and it's built so you can always wor
 
 ## Links
 
-- **Demo post / subreddit:** [r/your_demo_subreddit link]
+- **Subreddit:** https://www.reddit.com/r/notonthelist_sj_dev/
+- **Demo post:** https://www.reddit.com/r/notonthelist_sj_dev/comments/1yd3d9s/
 - **App:** https://developers.reddit.com/apps/notonthelist-sj
-- **Code:** [GitHub repo link]
+- **Code:** https://github.com/Sahaj1207/not-on-the-list
 - **Video:** [video link, under 1 minute]
 
 ## Built with
