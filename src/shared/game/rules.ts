@@ -74,9 +74,15 @@ const HOLD_WORDS: Record<string, string> = {
   briefcase: 'a briefcase',
 };
 const PATTERN_WORDS: Record<string, string> = {
-  plain: 'plain',
-  stripes: 'striped',
-  spots: 'spotty',
+  plain: 'plain clothes',
+  stripes: 'stripes',
+  spots: 'spots',
+};
+// Guests are people: "round" is a short build and "square" a broad one.
+const BUILD_WORDS: Record<string, string> = {
+  round: 'short',
+  tall: 'tall',
+  square: 'broad',
 };
 
 const HAS_WORDS: Record<Optional, [string, string]> = {
@@ -100,9 +106,11 @@ export const describeLiteral = (lit: Literal): string => {
         case 'holding':
           return `${no ? "don't carry" : 'carry'} ${HOLD_WORDS[atom.value]}`;
         case 'pattern':
-          return `${no ? "aren't" : 'are'} ${PATTERN_WORDS[atom.value]}`;
-        default:
-          return `${no ? "aren't" : 'are'} ${atom.value}`;
+          return `${no ? "don't wear" : 'wear'} ${PATTERN_WORDS[atom.value]}`;
+        case 'color':
+          return `${no ? "don't wear" : 'wear'} ${atom.value}`;
+        case 'shape':
+          return `${no ? "aren't" : 'are'} ${BUILD_WORDS[atom.value]}`;
       }
     case 'has':
       return HAS_WORDS[atom.feature][no ? 1 : 0];

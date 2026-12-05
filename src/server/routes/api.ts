@@ -66,7 +66,10 @@ const isMove = (b: unknown): b is MoveRequest => {
   if (typeof b !== 'object' || b === null || !('type' in b)) return false;
   const t = (b as { type: unknown }).type;
   if (t === 'callIt' || t === 'hint') return true;
-  return (t === 'judge' || t === 'answer') && typeof (b as { said?: unknown }).said === 'boolean';
+  return (
+    (t === 'judge' || t === 'answer') &&
+    typeof (b as { said?: unknown }).said === 'boolean'
+  );
 };
 
 api.post('/move', async (c) => {
@@ -80,7 +83,11 @@ api.post('/move', async (c) => {
     if (res.finished && dateKey === todayKey() && who.username) {
       await setFlair(who.username, res.me.title, res.me.streak);
     }
-    return c.json<MoveResponse>({ play: res.play, ending: res.ending, me: res.me });
+    return c.json<MoveResponse>({
+      play: res.play,
+      ending: res.ending,
+      me: res.me,
+    });
   } catch (e) {
     console.error('move failed', e);
     return fail(c, 500, 'The door jammed. Try again.');
@@ -108,7 +115,10 @@ api.post('/comment', async (c) => {
       await releaseComment(redisStore, dateKey, who.userKey);
       throw e;
     }
-    return c.json<CommentResponse>({ ok: true, message: 'Posted to the comments!' });
+    return c.json<CommentResponse>({
+      ok: true,
+      message: 'Posted to the comments!',
+    });
   } catch (e) {
     console.error('comment failed', e);
     return fail(c, 500, 'Could not post the comment');

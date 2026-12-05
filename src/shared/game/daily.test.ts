@@ -83,11 +83,18 @@ test('every night over two months is fair', () => {
 test('hints name what the rule is about, never the answer', async () => {
   const { hintsFor } = await import('./hints.ts');
   const { VALUE_WORDS } = await import('./guest.ts');
-  const words = Object.values(VALUE_WORDS).flatMap((m) => Object.values(m)).filter((w) => w.length > 3);
+  const words = Object.values(VALUE_WORDS)
+    .flatMap((m) => Object.values(m))
+    .filter((w) => w.length > 3);
   for (let d = 1; d <= 28; d++) {
     const key = `2026-12-${String(d).padStart(2, '0')}`;
     const hints = hintsFor(nightFor(key).rule);
     assert.equal(hints.length, 2);
-    for (const h of hints) for (const w of words) assert.ok(!h.toLowerCase().includes(w.toLowerCase()), `${key}: "${h}" gives away "${w}"`);
+    for (const h of hints)
+      for (const w of words)
+        assert.ok(
+          !h.toLowerCase().includes(w.toLowerCase()),
+          `${key}: "${h}" gives away "${w}"`
+        );
   }
 });

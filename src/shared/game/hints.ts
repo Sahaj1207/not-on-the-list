@@ -6,12 +6,12 @@ export const HINT_PENALTY = 2;
 export const MAX_HINTS = 2;
 
 const TOPIC: Record<string, string> = {
-  shape: 'their shape',
-  color: 'their color',
+  shape: 'their build',
+  color: 'the color they wear',
   hat: 'hats',
   eyewear: 'eyewear',
   holding: 'what they carry',
-  pattern: 'their pattern',
+  pattern: 'the pattern on their clothes',
   accessories: 'how many accessories they have',
 };
 

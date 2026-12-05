@@ -86,7 +86,8 @@ export const allGuests = (): Guest[] => {
 
 // Human words for each value, used in rule text.
 export const VALUE_WORDS: { [K in Feature]: Record<Guest[K], string> } = {
-  shape: { round: 'round', tall: 'tall', square: 'square' },
+  // Guests are drawn as people: "round" is a short build, "square" a broad one.
+  shape: { round: 'short', tall: 'tall', square: 'broad' },
   color: { yellow: 'yellow', blue: 'blue', pink: 'pink', green: 'green' },
   hat: {
     none: 'no hat',
@@ -101,5 +102,5 @@ export const VALUE_WORDS: { [K in Feature]: Record<Guest[K], string> } = {
     flowers: 'flowers',
     briefcase: 'a briefcase',
   },
-  pattern: { plain: 'plain', stripes: 'striped', spots: 'spotty' },
+  pattern: { plain: 'plain clothes', stripes: 'stripes', spots: 'spots' },
 };

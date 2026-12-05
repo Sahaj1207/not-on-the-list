@@ -45,10 +45,10 @@ const Shelf = ({
         <li key={i} className="relative pop-in">
           <GuestArt guest={v.guest} className="w-11 h-auto" />
           {v.said !== v.admitted && (
-            // A square tag at the top-left, so it can't be mistaken for a
+            // A square tag at the bottom-left, beside the legs, so it can't be mistaken for a
             // red balloon (round, held at the right).
             <span
-              className="absolute -top-0.5 -left-0.5 w-4 h-4 rounded-[5px] bg-night border-[1.5px] border-out text-out text-[10px] leading-none font-black grid place-items-center"
+              className="absolute bottom-0 -left-0.5 w-4 h-4 rounded-[5px] bg-night border-[1.5px] border-out text-out text-[10px] leading-none font-black grid place-items-center"
               title="You called this one wrong"
               aria-label="you called this one wrong"
             >

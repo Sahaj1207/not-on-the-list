@@ -168,9 +168,16 @@ const readJson = async <T>(
 };
 
 /** Records saved by older versions lack newer fields; fill them with defaults. */
-const readUser = async (store: Store, userKey: string): Promise<UserRecord> => ({
+const readUser = async (
+  store: Store,
+  userKey: string
+): Promise<UserRecord> => ({
   ...emptyUser(),
-  ...(await readJson<Partial<UserRecord>>(store, keys.user(userKey), emptyUser)),
+  ...(await readJson<Partial<UserRecord>>(
+    store,
+    keys.user(userKey),
+    emptyUser
+  )),
 });
 
 const keepRecent = (days: UserRecord['days']): UserRecord['days'] =>
@@ -429,7 +436,10 @@ const recordFinish = async (
     ...u,
     plays: u.plays + 1,
     cracked: u.cracked + (cracked ? 1 : 0),
-    days: keepRecent({ ...u.days, [night.dateKey]: cracked ? 'cracked' : 'busted' }),
+    days: keepRecent({
+      ...u.days,
+      [night.dateKey]: cracked ? 'cracked' : 'busted',
+    }),
   };
   // Streaks follow the calendar: only tonight's list counts toward them.
   if (night.dateKey === today) {

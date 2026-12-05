@@ -2,7 +2,15 @@ import { context, reddit, redis } from '@devvit/web/server';
 import { puzzleNumber, tierFor, TIER_NAMES } from '../../shared/game/daily';
 import { todayKey } from '../../shared/game/service';
 
-const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const WEEKDAYS = [
+  'Sunday',
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+];
 
 export const titleFor = (dateKey: string): string => {
   const day = WEEKDAYS[new Date(`${dateKey}T00:00:00Z`).getUTCDay()];

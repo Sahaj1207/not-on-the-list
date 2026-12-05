@@ -8,7 +8,12 @@ menu.post('/post-tonight', async (c) => {
   try {
     const { id, created } = await ensureNightPost();
     return c.json<UiResponse>(
-      created ? { navigateTo: postUrl(id) } : { showToast: "Tonight's list is already posted.", navigateTo: postUrl(id) },
+      created
+        ? { navigateTo: postUrl(id) }
+        : {
+            showToast: "Tonight's list is already posted.",
+            navigateTo: postUrl(id),
+          },
       200
     );
   } catch (error) {

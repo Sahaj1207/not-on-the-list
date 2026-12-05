@@ -190,17 +190,43 @@ test('hints cost 2 guests each, stop at 2 and show in the grid', async () => {
   await move(store, D1, who, { type: 'hint' }, D1);
   r = await move(store, D1, who, { type: 'hint' }, D1); // a third is refused
   assert.equal(r.play.hints.length, 2);
-  for (let i = 0; i < 5; i++) await move(store, D1, who, { type: 'judge', said: admits(night.rule, night.line[i]!) }, D1);
+  for (let i = 0; i < 5; i++)
+    await move(
+      store,
+      D1,
+      who,
+      { type: 'judge', said: admits(night.rule, night.line[i]!) },
+      D1
+    );
   r = await move(store, D1, who, { type: 'callIt' }, D1);
-  assert.equal((await move(store, D1, who, { type: 'hint' }, D1)).play.hints.length, 2); // none in the exam
-  while (r.play.phase === 'exam') r = await move(store, D1, who, { type: 'answer', said: admits(night.rule, r.play.current!) }, D1);
+  assert.equal(
+    (await move(store, D1, who, { type: 'hint' }, D1)).play.hints.length,
+    2
+  ); // none in the exam
+  while (r.play.phase === 'exam')
+    r = await move(
+      store,
+      D1,
+      who,
+      { type: 'answer', said: admits(night.rule, r.play.current!) },
+      D1
+    );
   assert.equal(r.ending?.score, 5 + 2 * 2);
   assert.ok(r.ending?.grid.includes('💡💡'));
 });
 
 test('a game saved before hints existed still loads', async () => {
   const store = freshStore();
-  const old = { phase: 'line', lineAt: 2, history: [], exam: [], examAnswers: [], failedCalls: 0, outcome: null, feedback: null };
+  const old = {
+    phase: 'line',
+    lineAt: 2,
+    history: [],
+    exam: [],
+    examAnswers: [],
+    failedCalls: 0,
+    outcome: null,
+    feedback: null,
+  };
   await store.set(`play:${D1}:u8`, JSON.stringify(old));
   const r = await init(store, D1, { userKey: 'u8', username: 'finn' }, D1);
   assert.deepEqual(r.play.hints, []);
