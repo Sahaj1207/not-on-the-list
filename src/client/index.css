@@ -413,3 +413,11 @@ body {
     transition-duration: 1ms !important;
   }
 }
+
+/* silhouettes dancing in the club windows */
+@keyframes dance {
+  0%, 100% { transform: translateY(0) rotate(-6deg); }
+  50% { transform: translateY(-14%) rotate(6deg); }
+}
+.dance { animation: dance 0.55s ease-in-out infinite; transform-origin: bottom center; }
+@media (prefers-reduced-motion: reduce) { .dance { animation: none; } }

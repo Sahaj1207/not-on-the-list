@@ -80,51 +80,65 @@ export const Street = ({ progress }: { progress: number }) => {
         />
       </div>
 
-      {/* brick wall, with a ledge along the top */}
-      <svg
-        className="absolute inset-x-0 top-[22%] bottom-[30px] w-full h-[calc(78%-30px)]"
-        preserveAspectRatio="none"
+      {/* the club front: dark painted wall with neon trim */}
+      <div
+        className="absolute inset-x-0 top-[22%] bottom-[30px]"
+        style={{
+          background:
+            'repeating-linear-gradient(90deg, rgba(255,255,255,0.025) 0 2px, transparent 2px 46px),' +
+            'linear-gradient(#170c26, #241238 60%, #1a0d2a)',
+          borderTop: '3px solid #ff4fa3',
+          boxShadow: 'inset 0 6px 14px -6px rgba(255,79,163,0.7)',
+        }}
       >
-        <defs>
-          <pattern
-            id="bricks"
-            width="44"
-            height="22"
-            patternUnits="userSpaceOnUse"
+        {/* party bulbs strung along the top */}
+        <div className="absolute inset-x-0 top-[6px] flex justify-around px-2">
+          {Array.from({ length: 14 }, (_, i) => (
+            <span
+              key={i}
+              className="w-[6px] h-[6px] rounded-full twinkle"
+              style={{
+                marginTop: `${Math.abs(Math.sin(i * 0.9)) * 6}px`,
+                background: ['#ffd84a', '#ff4fa3', '#4fd6ff', '#7dff9a'][i % 4],
+                boxShadow: `0 0 6px ${['#ffd84a', '#ff4fa3', '#4fd6ff', '#7dff9a'][i % 4]}`,
+                animationDelay: `${-i * 0.35}s`,
+              }}
+            />
+          ))}
+        </div>
+
+        {/* two lit windows with people dancing inside */}
+        {['12%', '72%'].map((left, w) => (
+          <div
+            key={left}
+            className="absolute top-[34%] w-[16%] h-[38%] rounded-t-[40%] overflow-hidden border-2 border-[#0d0719] party"
+            style={{
+              left,
+              background: 'linear-gradient(#ff4fa3, #7b2cff)',
+              boxShadow: '0 0 16px rgba(255,79,163,0.5)',
+            }}
           >
-            <rect width="44" height="22" fill="#3a1e2e" />
-            <path
-              d="M0 0.75 H44 M0 11.75 H44 M22 0 V11 M0 11 V22 M44 11 V22"
-              stroke="#22101b"
-              strokeWidth="1.5"
-            />
-            <rect
-              x="3"
-              y="3"
-              width="15"
-              height="2"
-              rx="1"
-              fill="rgba(255,255,255,0.05)"
-            />
-            <rect
-              x="25"
-              y="14"
-              width="15"
-              height="2"
-              rx="1"
-              fill="rgba(255,255,255,0.05)"
-            />
-          </pattern>
-          <linearGradient id="wall-shade" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="rgba(0,0,0,0.45)" />
-            <stop offset="0.5" stopColor="rgba(0,0,0,0.1)" />
-            <stop offset="1" stopColor="rgba(0,0,0,0.35)" />
-          </linearGradient>
-        </defs>
-        <rect width="100%" height="100%" fill="url(#bricks)" />
-        <rect width="100%" height="100%" fill="url(#wall-shade)" />
-        <rect width="100%" height="6" fill="#22101b" />
-      </svg>
+            {[18, 48, 76].map((x, i) => (
+              <span
+                key={x}
+                className="dance absolute bottom-0 w-[22%] h-[62%] rounded-t-full bg-[#1b0b2e]"
+                style={{
+                  left: `${x - 10}%`,
+                  animationDelay: `${-(i + w) * 0.27}s`,
+                }}
+              />
+            ))}
+          </div>
+        ))}
+
+        {/* neon OPEN sign */}
+        <p
+          className="absolute right-[5%] top-[16%] font-display text-[10px] leading-none text-[#7dff9a] neon-flicker"
+          style={{ textShadow: '0 0 6px #7dff9a' }}
+        >
+          OPEN
+        </p>
+      </div>
 
       {/* wet pavement, catching the neon above it */}
       <div
