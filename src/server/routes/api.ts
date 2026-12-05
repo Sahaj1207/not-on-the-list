@@ -65,7 +65,7 @@ api.get('/init', async (c) => {
 const isMove = (b: unknown): b is MoveRequest => {
   if (typeof b !== 'object' || b === null || !('type' in b)) return false;
   const t = (b as { type: unknown }).type;
-  if (t === 'callIt') return true;
+  if (t === 'callIt' || t === 'hint') return true;
   return (t === 'judge' || t === 'answer') && typeof (b as { said?: unknown }).said === 'boolean';
 };
 

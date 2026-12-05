@@ -70,9 +70,7 @@ const candidatesFor = (tier: Tier): Rule[] => {
     case 3:
       return pairs.filter((r) => r.kind !== 'lit' && plain(r.a) && plain(r.b));
     case 4:
-      return pairs.filter(
-        (r) => r.kind !== 'lit' && plain(r.a) !== plain(r.b)
-      );
+      return pairs.filter((r) => r.kind !== 'lit' && plain(r.a) !== plain(r.b));
   }
 };
 
@@ -163,8 +161,7 @@ export const buildLine = (rng: Rng, secret: Rule): Guest[] => {
       const caught = remaining.length - agree;
       const outs = line.length - ins;
       const tilt = inside ? ins - outs : outs - ins;
-      const score =
-        caught - Math.max(0, tilt - 2) * 10_000 + rng() * noise;
+      const score = caught - Math.max(0, tilt - 2) * 10_000 + rng() * noise;
       if (!best || score > best.score) best = { i, score };
     }
     if (!best) continue;
@@ -228,7 +225,8 @@ export const buildExam = (
   // Top up so both answers appear at least once. The rest is random, so the
   // mix of answers cannot be guessed from a pattern.
   while (exam.length < EXAM_LENGTH) {
-    const want = count(true) < 1 ? true : count(false) < 1 ? false : rng() < 0.5;
+    const want =
+      count(true) < 1 ? true : count(false) < 1 ? false : rng() < 0.5;
     const i = Math.floor(rng() * guests.length);
     if (used.has(i) || tableHas(secretTable, i) !== want) continue;
     add(i);

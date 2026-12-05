@@ -1,5 +1,6 @@
 import { EXAM_LENGTH, LINE_LENGTH } from './daily.ts';
 import type { Guest } from './guest.ts';
+import { HINT_PENALTY, hintsFor, MAX_HINTS } from './hints.ts';
 import { admits, type Rule } from './rules.ts';
 
 // The rules of a night, as a pure reducer so the client can play it and the
@@ -20,6 +21,7 @@ export type Feedback =
   | { kind: 'right'; admitted: boolean }
   | { kind: 'wrong'; admitted: boolean }
   | { kind: 'examFailed'; wrong: number }
+  | { kind: 'hint'; text: string }
   | null;
 
 export type PlayState = {
@@ -29,6 +31,8 @@ export type PlayState = {
   exam: Guest[];
   examAnswers: boolean[];
   failedCalls: number;
+  /** Hints taken; each costs HINT_PENALTY guests. */
+  hints: number;
   outcome: 'cracked' | 'busted' | null;
   feedback: Feedback;
 };
@@ -40,6 +44,7 @@ export const initialPlay = (): PlayState => ({
   exam: [],
   examAnswers: [],
   failedCalls: 0,
+  hints: 0,
   outcome: null,
   feedback: null,
 });
@@ -47,7 +52,8 @@ export const initialPlay = (): PlayState => ({
 export type PlayAction =
   | { type: 'judge'; said: boolean }
   | { type: 'callIt'; exam: Guest[] }
-  | { type: 'answer'; said: boolean };
+  | { type: 'answer'; said: boolean }
+  | { type: 'hint' };
 
 export const currentGuest = (
   s: PlayState,
@@ -61,13 +67,15 @@ export const currentGuest = (
 export const canCallIt = (s: PlayState): boolean =>
   s.phase === 'line' && s.lineAt >= MIN_GUESTS_BEFORE_CALL;
 
-/** Lower is better: guests needed, plus a penalty per failed call. */
+/** Lower is better: guests needed, plus penalties for failed calls and hints. */
 export const score = (s: PlayState): number =>
-  s.lineAt + s.failedCalls * FAILED_CALL_PENALTY;
+  s.lineAt + s.failedCalls * FAILED_CALL_PENALTY + s.hints * HINT_PENALTY;
+
+export const canTakeHint = (s: PlayState): boolean =>
+  s.phase === 'line' && s.hints < MAX_HINTS;
 
 /** True once the line is used up and the player must take the exam. */
-export const lineExhausted = (s: PlayState): boolean =>
-  s.lineAt >= LINE_LENGTH;
+export const lineExhausted = (s: PlayState): boolean => s.lineAt >= LINE_LENGTH;
 
 export const playReducer =
   (rule: Rule, line: readonly Guest[]) =>
@@ -81,19 +89,34 @@ export const playReducer =
         return {
           ...s,
           lineAt: s.lineAt + 1,
-          history: [...s.history, { guest, admitted, said: a.said, source: 'line' }],
+          history: [
+            ...s.history,
+            { guest, admitted, said: a.said, source: 'line' },
+          ],
           feedback: { kind: a.said === admitted ? 'right' : 'wrong', admitted },
         };
+      }
+      case 'hint': {
+        if (!canTakeHint(s)) return s;
+        const text = hintsFor(rule)[s.hints] ?? '';
+        return { ...s, hints: s.hints + 1, feedback: { kind: 'hint', text } };
       }
       case 'callIt': {
         if (s.phase !== 'line' || s.lineAt < MIN_GUESTS_BEFORE_CALL) return s;
         if (a.exam.length !== EXAM_LENGTH) return s;
-        return { ...s, phase: 'exam', exam: a.exam, examAnswers: [], feedback: null };
+        return {
+          ...s,
+          phase: 'exam',
+          exam: a.exam,
+          examAnswers: [],
+          feedback: null,
+        };
       }
       case 'answer': {
         if (s.phase !== 'exam') return s;
         const answers = [...s.examAnswers, a.said];
-        if (answers.length < s.exam.length) return { ...s, examAnswers: answers };
+        if (answers.length < s.exam.length)
+          return { ...s, examAnswers: answers };
 
         const verdicts: Verdict[] = s.exam.map((guest, i) => ({
           guest,
@@ -103,7 +126,13 @@ export const playReducer =
         }));
         const wrong = verdicts.filter((v) => v.admitted !== v.said).length;
         if (wrong === 0)
-          return { ...s, phase: 'done', outcome: 'cracked', examAnswers: answers, feedback: null };
+          return {
+            ...s,
+            phase: 'done',
+            outcome: 'cracked',
+            examAnswers: answers,
+            feedback: null,
+          };
 
         const failedCalls = s.failedCalls + 1;
         const out = failedCalls >= MAX_FAILED_CALLS || lineExhausted(s);
@@ -128,6 +157,9 @@ export const resultGrid = (s: PlayState): string => {
     .filter((v) => v.source === 'line')
     .map((v) => (v.said === v.admitted ? '🟩' : '🟥'))
     .join('');
-  const calls = '💥'.repeat(s.failedCalls) + (s.outcome === 'cracked' ? '🔑' : '');
+  const calls =
+    '💡'.repeat(s.hints) +
+    '💥'.repeat(s.failedCalls) +
+    (s.outcome === 'cracked' ? '🔑' : '');
   return `${marks} ${calls}`.trim();
 };

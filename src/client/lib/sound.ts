@@ -85,6 +85,16 @@ const noiseBurst = (dur: number, freq: number, gain: number): void => {
   src.start();
 };
 
+/** A short buzz on phones that support it. Follows the sound switch. */
+const buzz = (pattern: number | number[]): void => {
+  if (muted) return;
+  try {
+    navigator.vibrate?.(pattern);
+  } catch {
+    // Not every frame allows vibration; it's only a nicety.
+  }
+};
+
 export const sfx = {
   /** Rope unhooks: guest let in. */
   letIn: () =>
@@ -95,17 +105,21 @@ export const sfx = {
     play([{ freq: 160, to: 70, dur: 0.14, type: 'sine', gain: 0.25 }]);
   },
   /** The owner approves. */
-  right: () =>
+  right: () => {
     play([
       { freq: 784, dur: 0.09, gain: 0.12 },
       { freq: 1175, at: 0.07, dur: 0.14, gain: 0.12 },
-    ]),
+    ]);
+    buzz(12);
+  },
   /** The owner objects. */
-  wrong: () =>
+  wrong: () => {
     play([
       { freq: 196, dur: 0.16, type: 'square', gain: 0.07 },
       { freq: 185, at: 0.15, dur: 0.22, type: 'square', gain: 0.07 },
-    ]),
+    ]);
+    buzz([30, 40, 30]);
+  },
   /** Lights dim for the exam. */
   exam: () =>
     play([
@@ -134,19 +148,31 @@ export const sfx = {
       })),
     ]);
     window.setTimeout(() => noiseBurst(0.25, 6000, 0.08), 360);
+    buzz([20, 30, 20, 30, 80]);
   },
   /** Busted: a sad slide. */
-  busted: () =>
+  busted: () => {
     play([
       { freq: 392, dur: 0.22, type: 'sawtooth', gain: 0.05 },
       { freq: 370, at: 0.22, dur: 0.22, type: 'sawtooth', gain: 0.05 },
       { freq: 349, at: 0.44, dur: 0.22, type: 'sawtooth', gain: 0.05 },
       { freq: 330, to: 300, at: 0.66, dur: 0.6, type: 'sawtooth', gain: 0.05 },
+    ]);
+    buzz(160);
+  },
+  /** A hint: a little sparkle. */
+  hint: () =>
+    play([
+      { freq: 1319, dur: 0.08, type: 'sine', gain: 0.09 },
+      { freq: 1568, at: 0.06, dur: 0.08, type: 'sine', gain: 0.09 },
+      { freq: 2093, at: 0.12, dur: 0.2, type: 'sine', gain: 0.08 },
     ]),
   /** Failed exam: back to the door. */
-  examFailed: () =>
+  examFailed: () => {
     play([
       { freq: 330, dur: 0.15, type: 'square', gain: 0.06 },
       { freq: 247, at: 0.14, dur: 0.3, type: 'square', gain: 0.06 },
-    ]),
+    ]);
+    buzz([60, 50, 60]);
+  },
 };

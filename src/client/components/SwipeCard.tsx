@@ -52,7 +52,9 @@ export const SwipeCard = ({
       className="relative touch-none select-none cursor-grab active:cursor-grabbing"
       style={{
         transform: `translateX(${offset}px) rotate(${tilt}deg)`,
-        transition: dragging ? 'none' : 'transform 260ms cubic-bezier(0.2, 0.8, 0.3, 1)',
+        transition: dragging
+          ? 'none'
+          : 'transform 260ms cubic-bezier(0.2, 0.8, 0.3, 1)',
         opacity: leaving ? 0 : 1,
       }}
       onPointerDown={down}
@@ -60,9 +62,24 @@ export const SwipeCard = ({
       onPointerUp={up}
       onPointerCancel={up}
     >
-      <GuestArt guest={guest} className="w-[min(58vw,230px,30dvh)] h-auto drop-shadow-[0_10px_18px_rgba(0,0,0,0.45)]" />
-      <Stamp text="LET IN" color="var(--color-in)" side="left" show={lean > 0.25} strength={lean} />
-      <Stamp text="NOPE" color="var(--color-out)" side="right" show={lean < -0.25} strength={-lean} />
+      <GuestArt
+        guest={guest}
+        className="w-[min(58vw,230px,30dvh)] h-auto drop-shadow-[0_10px_18px_rgba(0,0,0,0.45)]"
+      />
+      <Stamp
+        text="LET IN"
+        color="var(--color-in)"
+        side="left"
+        show={lean > 0.25}
+        strength={lean}
+      />
+      <Stamp
+        text="NOPE"
+        color="var(--color-out)"
+        side="right"
+        show={lean < -0.25}
+        strength={-lean}
+      />
     </div>
   );
 };

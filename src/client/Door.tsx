@@ -7,6 +7,7 @@ import type {
   PublicPlay,
 } from '../shared/api';
 import { EXAM_LENGTH, LINE_LENGTH, TIER_NAMES } from '../shared/game/daily';
+import { HINT_PENALTY, MAX_HINTS } from '../shared/game/hints';
 import {
   FAILED_CALL_PENALTY,
   MIN_GUESTS_BEFORE_CALL,
@@ -17,6 +18,7 @@ import { hasSeenHowTo, HowToPlay } from './components/HowToPlay';
 import { Owner, type Mood } from './components/Owner';
 import { ResultCard } from './components/ResultCard';
 import { Rope } from './components/Rope';
+import { Stats } from './components/Stats';
 import { SwipeCard, type Leaving } from './components/SwipeCard';
 import type { Backend } from './lib/backend';
 import { isMuted, setMuted, sfx } from './lib/sound';
@@ -63,7 +65,16 @@ const ownerSays = (p: PublicPlay): { mood: Mood; line: string } => {
               'Nice. Not on the list.',
             ]),
           };
-    case 'wrong':
+    case 'wrong': {
+      // After a few misses, the owner points at the hint button.
+      const misses = p.history.filter(
+        (v) => v.source === 'line' && v.said !== v.admitted
+      ).length;
+      if (misses >= 3 && misses % 2 === 1 && p.hints.length < MAX_HINTS)
+        return {
+          mood: 'smug',
+          line: 'Stuck? I could give you a hint… for a price.',
+        };
       return f.admitted
         ? {
             mood: 'cross',
@@ -76,6 +87,9 @@ const ownerSays = (p: PublicPlay): { mood: Mood; line: string } => {
             mood: 'cross',
             line: vary(n, ["They're NOT on the list!", 'Who let THEM in?']),
           };
+    }
+    case 'hint':
+      return { mood: 'smug', line: `Fine. ${f.text} (+${HINT_PENALTY})` };
     case 'examFailed':
       return {
         mood: 'cross',
@@ -91,6 +105,7 @@ const soundFor = (prev: PublicPlay, next: PublicPlay): (() => void) | null => {
   if (next.phase === 'exam' && prev.phase !== 'exam') return sfx.exam;
   if (next.phase === 'exam') return sfx.tick;
   if (next.feedback?.kind === 'examFailed') return sfx.examFailed;
+  if (next.feedback?.kind === 'hint') return sfx.hint;
   if (next.feedback?.kind === 'right') return sfx.right;
   if (next.feedback?.kind === 'wrong') return sfx.wrong;
   return null;
@@ -174,6 +189,7 @@ export const Door = ({
   );
 
   const callIt = useCallback(() => void send({ type: 'callIt' }, null), [send]);
+  const takeHint = () => void send({ type: 'hint' }, null);
 
   // When the line runs out, the exam starts by itself: once per state, so a
   // network failure leaves the "cracked it" button to retry instead of looping.
@@ -205,6 +221,7 @@ export const Door = ({
   const firstGuest = play.history.length === 0 && play.phase === 'line';
   const canCall =
     play.phase === 'line' && play.lineAt >= MIN_GUESTS_BEFORE_CALL;
+  const hintsLeft = MAX_HINTS - play.hints.length;
 
   return (
     <div className="relative h-full flex flex-col max-w-[480px] mx-auto">
@@ -262,12 +279,21 @@ export const Door = ({
           <ResultCard
             night={night}
             outcome={play.outcome}
-            failedCalls={play.failedCalls}
+            penalty={
+              play.failedCalls * FAILED_CALL_PENALTY +
+              play.hints.length * HINT_PENALTY
+            }
             ending={ending}
             me={me}
             backend={backend}
             onToast={onToast}
             onCommented={() => setEnding({ ...ending, commented: true })}
+          />
+          <Stats
+            me={me}
+            stats={ending.stats}
+            myScore={ending.score}
+            cracked={play.outcome === 'cracked'}
           />
           <Evidence history={play.history} />
         </div>
@@ -276,6 +302,21 @@ export const Door = ({
           <div className="pt-2">
             <Owner mood={owner.mood} line={owner.line} />
           </div>
+          {play.hints.length > 0 && (
+            <ul
+              className="px-3 pt-2 flex flex-wrap gap-1.5"
+              aria-label="Your hints"
+            >
+              {play.hints.map((h) => (
+                <li
+                  key={h}
+                  className="pop-in rounded-full bg-neon-2/15 border border-neon-2/50 text-neon-2 text-xs font-extrabold px-2.5 py-1"
+                >
+                  💡 {h}
+                </li>
+              ))}
+            </ul>
+          )}
 
           <main
             className="relative flex-1 min-h-[150px] flex items-end justify-center overflow-hidden"
@@ -330,15 +371,30 @@ export const Door = ({
 
           <div className="px-3 pt-2 pb-2 h-[52px]">
             {play.phase === 'line' && (
-              <button
-                className="w-full h-full rounded-2xl border-2 border-dashed font-extrabold text-[15px] transition-colors disabled:opacity-40 disabled:cursor-not-allowed enabled:border-neon-2 enabled:text-neon-2 enabled:hover:bg-neon-2/10 border-muted/40 text-muted"
-                onClick={callIt}
-                disabled={!canCall || busy}
-              >
-                {canCall
-                  ? "🔑 I've cracked the rule"
-                  : `🔑 Call it after ${MIN_GUESTS_BEFORE_CALL - play.lineAt} more`}
-              </button>
+              <div className="h-full grid grid-cols-[auto_1fr] gap-2">
+                <button
+                  className="h-full rounded-2xl border-2 border-muted/40 px-3 font-extrabold text-[14px] text-cream enabled:hover:border-neon-2 disabled:opacity-40 disabled:cursor-not-allowed leading-tight"
+                  onClick={takeHint}
+                  disabled={hintsLeft === 0 || busy}
+                  aria-label={`Take a hint, costs ${HINT_PENALTY} guests. ${hintsLeft} left.`}
+                >
+                  💡 Hint
+                  <span className="block text-[10px] text-muted font-bold">
+                    {hintsLeft === 0
+                      ? 'none left'
+                      : `+${HINT_PENALTY} · ${hintsLeft} left`}
+                  </span>
+                </button>
+                <button
+                  className="h-full rounded-2xl border-2 border-dashed font-extrabold text-[15px] transition-colors disabled:opacity-40 disabled:cursor-not-allowed enabled:border-neon-2 enabled:text-neon-2 enabled:hover:bg-neon-2/10 border-muted/40 text-muted"
+                  onClick={callIt}
+                  disabled={!canCall || busy}
+                >
+                  {canCall
+                    ? "🔑 I've cracked the rule"
+                    : `🔑 Call it after ${MIN_GUESTS_BEFORE_CALL - play.lineAt} more`}
+                </button>
+              </div>
             )}
             {inExam && (
               <p className="text-center text-sm font-bold text-neon-2 pt-3">

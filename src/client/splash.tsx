@@ -9,7 +9,15 @@ import { Rope } from './components/Rope';
 import { getBackend } from './lib/backend';
 import { openGame } from './lib/platform';
 
-const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const WEEKDAYS = [
+  'Sunday',
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+];
 
 /** The post as it appears in the feed: fast, one clear action. */
 export const Splash = () => {
@@ -38,26 +46,42 @@ export const Splash = () => {
     };
   }, []);
 
-  const day = data ? WEEKDAYS[new Date(`${data.night.dateKey}T00:00:00Z`).getUTCDay()] : '';
+  const day = data
+    ? WEEKDAYS[new Date(`${data.night.dateKey}T00:00:00Z`).getUTCDay()]
+    : '';
   const result = data?.myResult;
   const stats = data?.stats;
 
   return (
-    <div className="h-full flex flex-col items-center justify-between py-4 px-4 overflow-hidden select-none"
-      style={{ background: 'radial-gradient(ellipse at 50% 75%, rgba(255,79,163,0.25), transparent 65%), var(--color-night)' }}
+    <div
+      className="h-full flex flex-col items-center justify-between py-4 px-4 overflow-hidden select-none"
+      style={{
+        background:
+          'radial-gradient(ellipse at 50% 75%, rgba(255,79,163,0.25), transparent 65%), var(--color-night)',
+      }}
     >
       <div className="text-center">
-        <h1 className="neon neon-flicker text-[26px] leading-none">Not On The List</h1>
+        <h1 className="neon neon-flicker text-[26px] leading-none">
+          Not On The List
+        </h1>
         <p className="text-xs font-bold text-muted mt-1.5 h-4">
-          {data && `Night #${data.night.number} · ${day} · ${TIER_NAMES[data.night.tier]}`}
+          {data &&
+            `Night #${data.night.number} · ${day} · ${TIER_NAMES[data.night.tier]}`}
         </p>
       </div>
 
       <div className="relative w-full max-w-[340px] flex-1 min-h-[110px] flex items-end justify-center">
         <Rope />
-        {data && <GuestArt guest={data.firstGuest} className="relative z-10 h-[min(150px,38vh)] w-auto mb-2 bob" />}
+        {data && (
+          <GuestArt
+            guest={data.firstGuest}
+            className="relative z-10 h-[min(150px,38vh)] w-auto mb-2 bob"
+          />
+        )}
         <div className="absolute top-1 left-1/2 -translate-x-1/2 bg-cream text-ink text-[13px] font-bold rounded-2xl px-3 py-1 whitespace-nowrap shadow-[0_3px_0_rgba(0,0,0,0.35)]">
-          {result ? 'Back tomorrow, boss.' : 'Who gets in tonight? Only the owner knows.'}
+          {result
+            ? 'Back tomorrow, boss.'
+            : 'Who gets in tonight? Only the owner knows.'}
         </div>
       </div>
 
@@ -83,7 +107,11 @@ export const Splash = () => {
             : 'Work the door'}
         </button>
         {data && data.me.streak > 0 && (
-          <p className="text-xs font-bold text-neon-2 mt-2">🔥 {data.me.streak}-night streak · {data.me.title}</p>
+          <p className="text-xs font-bold text-neon-2 mt-2">
+            {result
+              ? `🔥 ${data.me.streak}-night streak · ${data.me.title}`
+              : `🔥 Your ${data.me.streak}-night streak is on the line tonight`}
+          </p>
         )}
       </div>
     </div>

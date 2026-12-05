@@ -20,6 +20,8 @@ export type PublicPlay = {
   current: Guest | null;
   examAt: number;
   failedCalls: number;
+  /** The hints taken so far, in words. */
+  hints: string[];
   outcome: 'cracked' | 'busted' | null;
   feedback: Feedback;
 };
@@ -33,12 +35,19 @@ export type NightStats = {
 
 export type LeaderRow = { username: string; score: number };
 
+/** One day in the player's recent history; outcome null = not played. */
+export type DayMark = { dateKey: string; outcome: 'cracked' | 'busted' | null };
+
 export type Me = {
   username: string | null;
   streak: number;
   bestStreak: number;
   cracked: number;
+  /** Nights finished, cracked or busted. */
+  plays: number;
   title: string;
+  /** The last 7 days, oldest first, ending today. */
+  week: DayMark[];
 };
 
 export type Ending = {
@@ -71,7 +80,8 @@ export type SplashResponse = {
 export type MoveRequest =
   | { type: 'judge'; said: boolean }
   | { type: 'callIt' }
-  | { type: 'answer'; said: boolean };
+  | { type: 'answer'; said: boolean }
+  | { type: 'hint' };
 
 export type MoveResponse = { play: PublicPlay; ending: Ending | null; me: Me };
 

@@ -27,7 +27,10 @@ const Shelf = ({
 }) => (
   <section
     className="rounded-2xl bg-night-2/80 border-2 px-2 pt-1 pb-1.5 min-h-[86px]"
-    style={{ borderColor: tone === 'in' ? 'rgba(61,220,151,0.45)' : 'rgba(255,107,107,0.45)' }}
+    style={{
+      borderColor:
+        tone === 'in' ? 'rgba(61,220,151,0.45)' : 'rgba(255,107,107,0.45)',
+    }}
     aria-label={`${title}: ${items.length}`}
   >
     <h2
@@ -54,7 +57,9 @@ const Shelf = ({
           )}
         </li>
       ))}
-      {items.length === 0 && <li className="text-xs text-muted/70 py-2">Nobody yet</li>}
+      {items.length === 0 && (
+        <li className="text-xs text-muted/70 py-2">Nobody yet</li>
+      )}
     </ul>
   </section>
 );

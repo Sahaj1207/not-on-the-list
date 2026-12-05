@@ -30,12 +30,17 @@ const call = async <T>(path: string, body?: unknown): Promise<T> => {
     method: body === undefined ? 'GET' : 'POST',
     ...(body === undefined
       ? {}
-      : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
+      : {
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        }),
   });
   const data: unknown = await res.json().catch(() => null);
   if (!res.ok) {
     const message =
-      typeof data === 'object' && data && 'message' in data ? String(data.message) : `HTTP ${res.status}`;
+      typeof data === 'object' && data && 'message' in data
+        ? String(data.message)
+        : `HTTP ${res.status}`;
     throw new HttpError(res.status, message);
   }
   return data as T;

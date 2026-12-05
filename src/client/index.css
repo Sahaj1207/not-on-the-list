@@ -146,7 +146,8 @@ body {
   }
   35% {
     opacity: 1;
-    transform: translate(calc(var(--dx) * 0.6), var(--rise)) rotate(calc(var(--spin) * 0.4));
+    transform: translate(calc(var(--dx) * 0.6), var(--rise))
+      rotate(calc(var(--spin) * 0.4));
   }
   100% {
     opacity: 0;

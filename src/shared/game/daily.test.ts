@@ -47,7 +47,10 @@ test('every night over two months is fair', () => {
     assert.ok(ins >= 6 && ins <= 10, `${label}: ${ins} of 16 let in`);
 
     // Seeing the whole line must narrow things down a lot.
-    const seen: Seen[] = line.map((g) => ({ guest: g, admitted: admits(rule, g) }));
+    const seen: Seen[] = line.map((g) => ({
+      guest: g,
+      admitted: admits(rule, g),
+    }));
     const left = rivals(rule, seen, WRONG_THRESHOLD).length;
     assert.equal(left, 0, `${label}: ${left} rival rules left after the line`);
 
@@ -58,7 +61,10 @@ test('every night over two months is fair', () => {
       const exam = buildExam(seeded(`${key}:${at}`), rule, so);
       assert.equal(exam.length, EXAM_LENGTH, label);
       const yes = exam.filter((g) => admits(rule, g)).length;
-      assert.ok(yes >= 1 && yes <= EXAM_LENGTH - 1, `${label}: exam has ${yes} ins`);
+      assert.ok(
+        yes >= 1 && yes <= EXAM_LENGTH - 1,
+        `${label}: exam has ${yes} ins`
+      );
       const full: Seen[] = [
         ...so,
         ...exam.map((g) => ({ guest: g, admitted: admits(rule, g) })),
@@ -71,5 +77,17 @@ test('every night over two months is fair', () => {
           `${label}: after ${at} guests, rival survives exam: ${survivors[0] && describeRule(survivors[0].rule)}`
         );
     }
+  }
+});
+
+test('hints name what the rule is about, never the answer', async () => {
+  const { hintsFor } = await import('./hints.ts');
+  const { VALUE_WORDS } = await import('./guest.ts');
+  const words = Object.values(VALUE_WORDS).flatMap((m) => Object.values(m)).filter((w) => w.length > 3);
+  for (let d = 1; d <= 28; d++) {
+    const key = `2026-12-${String(d).padStart(2, '0')}`;
+    const hints = hintsFor(nightFor(key).rule);
+    assert.equal(hints.length, 2);
+    for (const h of hints) for (const w of words) assert.ok(!h.toLowerCase().includes(w.toLowerCase()), `${key}: "${h}" gives away "${w}"`);
   }
 });

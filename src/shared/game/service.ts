@@ -1,4 +1,5 @@
 import type {
+  DayMark,
   Ending,
   InitResponse,
   LeaderRow,
@@ -10,7 +11,15 @@ import type {
   PublicPlay,
   SplashResponse,
 } from '../api.ts';
-import { buildExam, dateKeyOf, LINE_LENGTH, nightFor, puzzleNumber, tierFor, type Night } from './daily.ts';
+import {
+  buildExam,
+  dateKeyOf,
+  LINE_LENGTH,
+  nightFor,
+  puzzleNumber,
+  tierFor,
+  type Night,
+} from './daily.ts';
 import {
   currentGuest,
   initialPlay,
@@ -19,6 +28,7 @@ import {
   score,
   type PlayState,
 } from './play.ts';
+import { hintsFor } from './hints.ts';
 import { seeded } from './random.ts';
 import { describeRule } from './rules.ts';
 
@@ -35,7 +45,10 @@ export type Store = {
   hGetAll(key: string): Promise<Record<string, string>>;
   zAdd(key: string, member: string, score: number): Promise<void>;
   /** Lowest scores first. */
-  zLowest(key: string, count: number): Promise<{ member: string; score: number }[]>;
+  zLowest(
+    key: string,
+    count: number
+  ): Promise<{ member: string; score: number }[]>;
 };
 
 const BUSTED_BUCKET = 'busted';
@@ -56,7 +69,9 @@ export const getNight = (dateKey: string, salt = ''): Night => {
 };
 
 const randomSalt = (): string =>
-  Array.from({ length: 4 }, () => Math.floor(Math.random() * 2 ** 32).toString(36)).join('');
+  Array.from({ length: 4 }, () =>
+    Math.floor(Math.random() * 2 ** 32).toString(36)
+  ).join('');
 
 /** This community's secret salt, created on first use. */
 export const saltOf = async (store: Store): Promise<string> => {
@@ -92,12 +107,29 @@ type UserRecord = {
   bestStreak: number;
   cracked: number;
   plays: number;
+  /** Outcome of each night played, by date; only the last few are kept. */
+  days: Record<string, 'cracked' | 'busted'>;
 };
 
-const emptyUser = (): UserRecord => ({ lastDay: null, streak: 0, bestStreak: 0, cracked: 0, plays: 0 });
+const KEEP_DAYS = 14;
+
+const emptyUser = (): UserRecord => ({
+  lastDay: null,
+  streak: 0,
+  bestStreak: 0,
+  cracked: 0,
+  plays: 0,
+  days: {},
+});
 
 export const titleFor = (cracked: number): string =>
-  cracked >= 30 ? 'Velvet Legend' : cracked >= 10 ? 'Head of Door' : cracked >= 3 ? 'Bouncer' : 'Rookie';
+  cracked >= 30
+    ? 'Velvet Legend'
+    : cracked >= 10
+      ? 'Head of Door'
+      : cracked >= 3
+        ? 'Bouncer'
+        : 'Rookie';
 
 const keys = {
   play: (d: string, u: string) => `play:${d}:${u}`,
@@ -121,7 +153,11 @@ const claimOnce = async (store: Store, key: string): Promise<boolean> => {
   }
 };
 
-const readJson = async <T>(store: Store, key: string, fallback: () => T): Promise<T> => {
+const readJson = async <T>(
+  store: Store,
+  key: string,
+  fallback: () => T
+): Promise<T> => {
   const raw = await store.get(key);
   if (!raw) return fallback();
   try {
@@ -131,7 +167,28 @@ const readJson = async <T>(store: Store, key: string, fallback: () => T): Promis
   }
 };
 
-const readUser = (store: Store, userKey: string) => readJson(store, keys.user(userKey), emptyUser);
+/** Records saved by older versions lack newer fields; fill them with defaults. */
+const readUser = async (store: Store, userKey: string): Promise<UserRecord> => ({
+  ...emptyUser(),
+  ...(await readJson<Partial<UserRecord>>(store, keys.user(userKey), emptyUser)),
+});
+
+const keepRecent = (days: UserRecord['days']): UserRecord['days'] =>
+  Object.fromEntries(
+    Object.entries(days)
+      .sort(([a], [b]) => (a < b ? 1 : -1))
+      .slice(0, KEEP_DAYS)
+  );
+
+const lastWeek = (u: UserRecord, today: string): DayMark[] => {
+  const marks: DayMark[] = [];
+  let d = today;
+  for (let i = 0; i < 7; i++) {
+    marks.unshift({ dateKey: d, outcome: u.days[d] ?? null });
+    d = dayBefore(d);
+  }
+  return marks;
+};
 
 const toMe = (u: UserRecord, username: string | null, today: string): Me => {
   // A streak only counts if it reaches yesterday or today.
@@ -141,7 +198,9 @@ const toMe = (u: UserRecord, username: string | null, today: string): Me => {
     streak: alive ? u.streak : 0,
     bestStreak: u.bestStreak,
     cracked: u.cracked,
+    plays: u.plays,
     title: titleFor(u.cracked),
+    week: lastWeek(u, today),
   };
 };
 
@@ -149,9 +208,14 @@ const toMe = (u: UserRecord, username: string | null, today: string): Me => {
 // Stats and leaderboard
 // ---------------------------------------------------------------------------
 
-export const readStats = async (store: Store, dateKey: string): Promise<NightStats> => {
+export const readStats = async (
+  store: Store,
+  dateKey: string
+): Promise<NightStats> => {
   const raw = await store.hGetAll(keys.stats(dateKey));
-  const histogram = Array.from({ length: LINE_LENGTH + 10 }, (_, i) => Number(raw[`s${i}`] ?? 0));
+  const histogram = Array.from({ length: LINE_LENGTH + 10 }, (_, i) =>
+    Number(raw[`s${i}`] ?? 0)
+  );
   return {
     plays: Number(raw.plays ?? 0),
     cracked: Number(raw.cracked ?? 0),
@@ -164,7 +228,10 @@ const beatShare = (stats: NightStats, s: PlayState): number => {
   const others = stats.plays - 1;
   if (others <= 0 || s.outcome !== 'cracked') return 0;
   const mine = score(s);
-  const crackedWorse = stats.histogram.reduce((acc, n, i) => (i > mine ? acc + n : acc), 0);
+  const crackedWorse = stats.histogram.reduce(
+    (acc, n, i) => (i > mine ? acc + n : acc),
+    0
+  );
   const busted = stats.plays - stats.cracked;
   return Math.round(((crackedWorse + busted) / others) * 100);
 };
@@ -180,6 +247,7 @@ export const toPublic = (s: PlayState, night: Night): PublicPlay => ({
   current: currentGuest(s, night.line),
   examAt: s.examAnswers.length,
   failedCalls: s.failedCalls,
+  hints: hintsFor(night.rule).slice(0, s.hints),
   outcome: s.outcome,
   feedback: s.feedback,
 });
@@ -205,7 +273,10 @@ const endingFor = async (
     store.zLowest(keys.board(night.dateKey), 5),
     store.get(keys.commented(night.dateKey, userKey)),
   ]);
-  const leaders: LeaderRow[] = top.map((r) => ({ username: r.member, score: r.score }));
+  const leaders: LeaderRow[] = top.map((r) => ({
+    username: r.member,
+    score: r.score,
+  }));
   return {
     ruleText: describeRule(night.rule),
     score: score(s),
@@ -224,8 +295,19 @@ const endingFor = async (
 
 export type Who = { userKey: string; username: string | null };
 
-const loadPlay = (store: Store, dateKey: string, userKey: string) =>
-  readJson<PlayState>(store, keys.play(dateKey, userKey), initialPlay);
+/** Games saved by older versions lack newer fields; fill them with defaults. */
+const loadPlay = async (
+  store: Store,
+  dateKey: string,
+  userKey: string
+): Promise<PlayState> => ({
+  ...initialPlay(),
+  ...(await readJson<Partial<PlayState>>(
+    store,
+    keys.play(dateKey, userKey),
+    initialPlay
+  )),
+});
 
 export const init = async (
   store: Store,
@@ -234,7 +316,10 @@ export const init = async (
   today = todayKey()
 ): Promise<InitResponse> => {
   const night = await nightOf(store, dateKey);
-  const [s, u] = await Promise.all([loadPlay(store, dateKey, who.userKey), readUser(store, who.userKey)]);
+  const [s, u] = await Promise.all([
+    loadPlay(store, dateKey, who.userKey),
+    readUser(store, who.userKey),
+  ]);
   return {
     night: nightInfo(dateKey, today),
     play: toPublic(s, night),
@@ -280,9 +365,17 @@ export const move = async (
 
   let after: PlayState;
   if (req.type === 'callIt') {
-    const seen = before.history.map((v) => ({ guest: v.guest, admitted: v.admitted }));
-    const rng = seeded(`${dateKey}:exam:${who.userKey}:${before.failedCalls}:${before.lineAt}`);
-    after = reduce(before, { type: 'callIt', exam: buildExam(rng, night.rule, seen) });
+    const seen = before.history.map((v) => ({
+      guest: v.guest,
+      admitted: v.admitted,
+    }));
+    const rng = seeded(
+      `${dateKey}:exam:${who.userKey}:${before.failedCalls}:${before.lineAt}`
+    );
+    after = reduce(before, {
+      type: 'callIt',
+      exam: buildExam(rng, night.rule, seen),
+    });
   } else {
     after = reduce(before, req);
   }
@@ -291,9 +384,17 @@ export const move = async (
   let u = await readUser(store, who.userKey);
   let finished: Finished | null = null;
   // Two racing requests can both see the night end; only one records it.
-  if (before.phase !== 'done' && after.phase === 'done' && (await claimOnce(store, keys.finished(dateKey, who.userKey)))) {
+  if (
+    before.phase !== 'done' &&
+    after.phase === 'done' &&
+    (await claimOnce(store, keys.finished(dateKey, who.userKey)))
+  ) {
     u = await recordFinish(store, night, after, who, u, today);
-    finished = { state: after, me: toMe(u, who.username, today), firstFinish: true };
+    finished = {
+      state: after,
+      me: toMe(u, who.username, today),
+      firstFinish: true,
+    };
   }
 
   return {
@@ -318,16 +419,26 @@ const recordFinish = async (
   if (cracked) {
     await store.hIncrBy(statsKey, 'cracked', 1);
     await store.hIncrBy(statsKey, `s${Math.min(score(s), LINE_LENGTH + 9)}`, 1);
-    if (who.username) await store.zAdd(keys.board(night.dateKey), who.username, score(s));
+    if (who.username)
+      await store.zAdd(keys.board(night.dateKey), who.username, score(s));
   } else {
     await store.hIncrBy(statsKey, BUSTED_BUCKET, 1);
   }
 
-  const next: UserRecord = { ...u, plays: u.plays + 1, cracked: u.cracked + (cracked ? 1 : 0) };
+  const next: UserRecord = {
+    ...u,
+    plays: u.plays + 1,
+    cracked: u.cracked + (cracked ? 1 : 0),
+    days: keepRecent({ ...u.days, [night.dateKey]: cracked ? 'cracked' : 'busted' }),
+  };
   // Streaks follow the calendar: only tonight's list counts toward them.
   if (night.dateKey === today) {
     const continuing = u.lastDay === dayBefore(today) || u.lastDay === today;
-    next.streak = cracked ? (continuing ? u.streak + (u.lastDay === today ? 0 : 1) : 1) : 0;
+    next.streak = cracked
+      ? continuing
+        ? u.streak + (u.lastDay === today ? 0 : 1)
+        : 1
+      : 0;
     next.bestStreak = Math.max(u.bestStreak, next.streak);
     next.lastDay = today;
   }
@@ -336,12 +447,21 @@ const recordFinish = async (
 };
 
 /** Marks the result comment as posted. Returns false if it already was. */
-export const claimComment = (store: Store, dateKey: string, userKey: string): Promise<boolean> =>
-  claimOnce(store, keys.commented(dateKey, userKey));
+export const claimComment = (
+  store: Store,
+  dateKey: string,
+  userKey: string
+): Promise<boolean> => claimOnce(store, keys.commented(dateKey, userKey));
 
 /** Gives the claim back when posting the comment failed, so the player can retry. */
-export const releaseComment = (store: Store, dateKey: string, userKey: string): Promise<void> =>
-  store.set(keys.commented(dateKey, userKey), '0');
+export const releaseComment = (
+  store: Store,
+  dateKey: string,
+  userKey: string
+): Promise<void> => store.set(keys.commented(dateKey, userKey), '0');
 
-export const finishedState = async (store: Store, dateKey: string, userKey: string): Promise<PlayState> =>
-  loadPlay(store, dateKey, userKey);
+export const finishedState = async (
+  store: Store,
+  dateKey: string,
+  userKey: string
+): Promise<PlayState> => loadPlay(store, dateKey, userKey);

@@ -1,5 +1,11 @@
 import { memoryStore } from '../../shared/game/memoryStore';
-import { claimComment, init, move, splash, todayKey } from '../../shared/game/service';
+import {
+  claimComment,
+  init,
+  move,
+  splash,
+  todayKey,
+} from '../../shared/game/service';
 import type { Backend } from './backend';
 
 // Local preview only: the full game service running in the page.
@@ -29,4 +35,3 @@ export const localBackend = (): Backend => {
         : { ok: false, message: 'Already posted' },
   };
 };
-

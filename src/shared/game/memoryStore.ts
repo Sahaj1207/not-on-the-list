@@ -13,7 +13,8 @@ export const memoryStore = (): Store => {
     incrBy: async (k, by) => {
       const raw = kv.get(k) ?? '0';
       // Like Redis: only whole numbers can be counted.
-      if (!/^-?\d+$/.test(raw)) throw new Error('value is not an integer or out of range');
+      if (!/^-?\d+$/.test(raw))
+        throw new Error('value is not an integer or out of range');
       const v = Number(raw) + by;
       kv.set(k, String(v));
       return v;
@@ -26,7 +27,12 @@ export const memoryStore = (): Store => {
       return v;
     },
     hGetAll: async (k) =>
-      Object.fromEntries([...(hashes.get(k) ?? new Map<string, number>())].map(([f, v]) => [f, String(v)])),
+      Object.fromEntries(
+        [...(hashes.get(k) ?? new Map<string, number>())].map(([f, v]) => [
+          f,
+          String(v),
+        ])
+      ),
     zAdd: async (k, m, s) => {
       const z = zsets.get(k) ?? new Map<string, number>();
       z.set(m, s);

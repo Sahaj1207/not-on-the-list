@@ -27,10 +27,32 @@ const Hat = ({ hat, top }: { hat: Guest['hat']; top: number }) => {
     case 'tophat':
       return (
         <g stroke={INK} strokeWidth={3} strokeLinejoin="round">
-          <rect x={36} y={top - 26} width={28} height={24} rx={2} fill="#5a4a8f" />
-          <rect x={40} y={top - 23} width={5} height={13} rx={2} fill="rgba(255,255,255,0.25)" stroke="none" />
+          <rect
+            x={36}
+            y={top - 26}
+            width={28}
+            height={24}
+            rx={2}
+            fill="#5a4a8f"
+          />
+          <rect
+            x={40}
+            y={top - 23}
+            width={5}
+            height={13}
+            rx={2}
+            fill="rgba(255,255,255,0.25)"
+            stroke="none"
+          />
           <rect x={36} y={top - 9} width={28} height={5} fill="#e0384a" />
-          <rect x={27} y={top - 4} width={46} height={6} rx={3} fill="#5a4a8f" />
+          <rect
+            x={27}
+            y={top - 4}
+            width={46}
+            height={6}
+            rx={3}
+            fill="#5a4a8f"
+          />
         </g>
       );
     case 'beanie':
@@ -79,7 +101,12 @@ const Eyes = ({ eyewear, y }: { eyewear: Guest['eyewear']; y: number }) => {
             <circle cx={41} cy={y} r={8} />
             <circle cx={59} cy={y} r={8} />
           </g>
-          <path d={`M49 ${y - 1} Q50 ${y - 3} 51 ${y - 1}`} stroke={INK} strokeWidth={2.6} fill="none" />
+          <path
+            d={`M49 ${y - 1} Q50 ${y - 3} 51 ${y - 1}`}
+            stroke={INK}
+            strokeWidth={2.6}
+            fill="none"
+          />
         </g>
       );
     case 'shades':
@@ -88,14 +115,28 @@ const Eyes = ({ eyewear, y }: { eyewear: Guest['eyewear']; y: number }) => {
           <path d={`M30 ${y - 6} H70`} />
           <rect x={31} y={y - 6} width={17} height={11} rx={4} fill={INK} />
           <rect x={52} y={y - 6} width={17} height={11} rx={4} fill={INK} />
-          <path d={`M35 ${y - 3} L39 ${y - 3}`} stroke="#8f86b8" strokeWidth={2} />
-          <path d={`M56 ${y - 3} L60 ${y - 3}`} stroke="#8f86b8" strokeWidth={2} />
+          <path
+            d={`M35 ${y - 3} L39 ${y - 3}`}
+            stroke="#8f86b8"
+            strokeWidth={2}
+          />
+          <path
+            d={`M56 ${y - 3} L60 ${y - 3}`}
+            stroke="#8f86b8"
+            strokeWidth={2}
+          />
         </g>
       );
   }
 };
 
-const Held = ({ holding, handY }: { holding: Guest['holding']; handY: number }) => {
+const Held = ({
+  holding,
+  handY,
+}: {
+  holding: Guest['holding'];
+  handY: number;
+}) => {
   if (holding === 'none') return null;
   const arm = (
     <path
@@ -110,16 +151,39 @@ const Held = ({ holding, handY }: { holding: Guest['holding']; handY: number }) 
     case 'balloon':
       return (
         <g>
-          <path d={`M86 ${handY} Q82 ${handY - 22} 88 ${handY - 40}`} stroke={INK} strokeWidth={1.6} fill="none" />
-          <ellipse cx={88} cy={handY - 54} rx={11} ry={14} fill="#e0384a" stroke={INK} strokeWidth={3} />
-          <path d={`M84 ${handY - 60} Q85 ${handY - 64} 88 ${handY - 64}`} stroke="#ff9aa5" strokeWidth={2.4} fill="none" strokeLinecap="round" />
+          <path
+            d={`M86 ${handY} Q82 ${handY - 22} 88 ${handY - 40}`}
+            stroke={INK}
+            strokeWidth={1.6}
+            fill="none"
+          />
+          <ellipse
+            cx={88}
+            cy={handY - 54}
+            rx={11}
+            ry={14}
+            fill="#e0384a"
+            stroke={INK}
+            strokeWidth={3}
+          />
+          <path
+            d={`M84 ${handY - 60} Q85 ${handY - 64} 88 ${handY - 64}`}
+            stroke="#ff9aa5"
+            strokeWidth={2.4}
+            fill="none"
+            strokeLinecap="round"
+          />
           {arm}
         </g>
       );
     case 'flowers':
       return (
         <g stroke={INK} strokeWidth={2.4}>
-          <path d={`M86 ${handY + 4} L83 ${handY - 16} M86 ${handY + 4} L90 ${handY - 15} M86 ${handY + 4} L87 ${handY - 20}`} stroke="#1f7a43" strokeWidth={2.6} />
+          <path
+            d={`M86 ${handY + 4} L83 ${handY - 16} M86 ${handY + 4} L90 ${handY - 15} M86 ${handY + 4} L87 ${handY - 20}`}
+            stroke="#1f7a43"
+            strokeWidth={2.6}
+          />
           <circle cx={82} cy={handY - 18} r={5} fill="#ff5d8f" />
           <circle cx={91} cy={handY - 17} r={5} fill="#b18cff" />
           <circle cx={87} cy={handY - 24} r={5} fill="#ffd84a" />
@@ -129,8 +193,18 @@ const Held = ({ holding, handY }: { holding: Guest['holding']; handY: number }) 
     case 'briefcase':
       return (
         <g stroke={INK} strokeWidth={3} strokeLinejoin="round">
-          <path d={`M81 ${handY - 1} V${handY - 6} H93 V${handY - 1}`} fill="none" />
-          <rect x={74} y={handY - 1} width={26} height={19} rx={3} fill="#a8703f" />
+          <path
+            d={`M81 ${handY - 1} V${handY - 6} H93 V${handY - 1}`}
+            fill="none"
+          />
+          <rect
+            x={74}
+            y={handY - 1}
+            width={26}
+            height={19}
+            rx={3}
+            fill="#a8703f"
+          />
           <path d={`M74 ${handY + 6} H100`} strokeWidth={2} />
           {arm}
         </g>
@@ -154,15 +228,36 @@ export const GuestArt = ({
   const fill = BODY_FILL[guest.color];
 
   return (
-    <svg viewBox="0 0 110 126" className={className} role="img" aria-label={title ?? describeGuest(guest)}>
+    <svg
+      viewBox="0 0 110 126"
+      className={className}
+      role="img"
+      aria-label={title ?? describeGuest(guest)}
+    >
       <defs>
         <clipPath id={`clip-${id}`}>
-          <rect x={body.x} y={body.y} width={body.w} height={body.h} rx={body.rx} />
+          <rect
+            x={body.x}
+            y={body.y}
+            width={body.w}
+            height={body.h}
+            rx={body.rx}
+          />
         </clipPath>
-        <pattern id={`stripes-${id}`} width={10} height={10} patternUnits="userSpaceOnUse">
+        <pattern
+          id={`stripes-${id}`}
+          width={10}
+          height={10}
+          patternUnits="userSpaceOnUse"
+        >
           <rect y={0} width={10} height={4} fill="rgba(27,16,48,0.22)" />
         </pattern>
-        <pattern id={`spots-${id}`} width={16} height={16} patternUnits="userSpaceOnUse">
+        <pattern
+          id={`spots-${id}`}
+          width={16}
+          height={16}
+          patternUnits="userSpaceOnUse"
+        >
           <circle cx={4} cy={4} r={3} fill="rgba(27,16,48,0.22)" />
           <circle cx={12} cy={12} r={3} fill="rgba(27,16,48,0.22)" />
         </pattern>
@@ -174,7 +269,14 @@ export const GuestArt = ({
       <ellipse cx={60} cy={116} rx={7} ry={4.5} fill={INK} />
 
       {/* body */}
-      <rect x={body.x} y={body.y} width={body.w} height={body.h} rx={body.rx} fill={fill} />
+      <rect
+        x={body.x}
+        y={body.y}
+        width={body.w}
+        height={body.h}
+        rx={body.rx}
+        fill={fill}
+      />
       {guest.pattern !== 'plain' && (
         <rect
           x={body.x}
@@ -194,11 +296,26 @@ export const GuestArt = ({
         fill="rgba(255,255,255,0.18)"
         clipPath={`url(#clip-${id})`}
       />
-      <rect x={body.x} y={body.y} width={body.w} height={body.h} rx={body.rx} fill="none" stroke={INK} strokeWidth={3.2} />
+      <rect
+        x={body.x}
+        y={body.y}
+        width={body.w}
+        height={body.h}
+        rx={body.rx}
+        fill="none"
+        stroke={INK}
+        strokeWidth={3.2}
+      />
 
       {/* face */}
       <Eyes eyewear={guest.eyewear} y={eyeY} />
-      <path d={`M45 ${eyeY + 12} Q50 ${eyeY + 16} 55 ${eyeY + 12}`} stroke={INK} strokeWidth={2.6} fill="none" strokeLinecap="round" />
+      <path
+        d={`M45 ${eyeY + 12} Q50 ${eyeY + 16} 55 ${eyeY + 12}`}
+        stroke={INK}
+        strokeWidth={2.6}
+        fill="none"
+        strokeLinecap="round"
+      />
       <circle cx={34} cy={eyeY + 10} r={3.2} fill="rgba(255,90,120,0.35)" />
       <circle cx={66} cy={eyeY + 10} r={3.2} fill="rgba(255,90,120,0.35)" />
 
@@ -218,8 +335,10 @@ export const describeGuest = (g: Guest): string => {
   ].filter(Boolean);
   const extras = [
     g.hat !== 'none' && `wearing a ${g.hat === 'tophat' ? 'top hat' : g.hat}`,
-    g.eyewear !== 'none' && `with ${g.eyewear === 'shades' ? 'sunglasses' : 'glasses'}`,
-    g.holding !== 'none' && `carrying ${g.holding === 'flowers' ? 'flowers' : `a ${g.holding}`}`,
+    g.eyewear !== 'none' &&
+      `with ${g.eyewear === 'shades' ? 'sunglasses' : 'glasses'}`,
+    g.holding !== 'none' &&
+      `carrying ${g.holding === 'flowers' ? 'flowers' : `a ${g.holding}`}`,
   ].filter(Boolean);
   return [parts.join(' '), ...extras].join(', ');
 };
