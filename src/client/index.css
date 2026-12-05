@@ -130,7 +130,35 @@ body {
   animation: hint-swipe 1.8s ease-in-out infinite;
 }
 
+/* Confetti: shoots up from the card, then falls with gravity-ish easing. */
+.confetti-piece {
+  position: absolute;
+  top: 38%;
+  opacity: 0;
+  animation-name: confetti;
+  animation-timing-function: cubic-bezier(0.2, 0.6, 0.4, 1);
+  animation-fill-mode: forwards;
+}
+@keyframes confetti {
+  0% {
+    opacity: 1;
+    transform: translate(0, 0) rotate(0deg);
+  }
+  35% {
+    opacity: 1;
+    transform: translate(calc(var(--dx) * 0.6), var(--rise)) rotate(calc(var(--spin) * 0.4));
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--dx), 320px) rotate(var(--spin));
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .confetti {
+    display: none;
+  }
+
   *,
   *::before,
   *::after {

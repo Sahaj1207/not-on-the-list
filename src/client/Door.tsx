@@ -1,17 +1,30 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { Ending, InitResponse, Me, MoveRequest, PublicPlay } from '../shared/api';
+import type {
+  Ending,
+  InitResponse,
+  Me,
+  MoveRequest,
+  PublicPlay,
+} from '../shared/api';
 import { EXAM_LENGTH, LINE_LENGTH, TIER_NAMES } from '../shared/game/daily';
-import { FAILED_CALL_PENALTY, MIN_GUESTS_BEFORE_CALL } from '../shared/game/play';
+import {
+  FAILED_CALL_PENALTY,
+  MIN_GUESTS_BEFORE_CALL,
+} from '../shared/game/play';
+import { Confetti } from './components/Confetti';
 import { Evidence } from './components/Evidence';
+import { hasSeenHowTo, HowToPlay } from './components/HowToPlay';
 import { Owner, type Mood } from './components/Owner';
 import { ResultCard } from './components/ResultCard';
 import { Rope } from './components/Rope';
 import { SwipeCard, type Leaving } from './components/SwipeCard';
 import type { Backend } from './lib/backend';
+import { isMuted, setMuted, sfx } from './lib/sound';
 
 const LEAVE_MS = 240;
 
-const vary = (n: number, options: string[]) => options[n % options.length] ?? '';
+const vary = (n: number, options: string[]) =>
+  options[n % options.length] ?? '';
 
 const ownerSays = (p: PublicPlay): { mood: Mood; line: string } => {
   const n = p.history.length;
@@ -33,15 +46,54 @@ const ownerSays = (p: PublicPlay): { mood: Mood; line: string } => {
   switch (f.kind) {
     case 'right':
       return f.admitted
-        ? { mood: 'pleased', line: vary(n, ['In you go.', 'Good call.', 'Welcome in.', 'Yep, on the list.']) }
-        : { mood: 'pleased', line: vary(n, ['Correct. Not tonight.', 'Right, send them home.', 'Nice. Not on the list.']) };
+        ? {
+            mood: 'pleased',
+            line: vary(n, [
+              'In you go.',
+              'Good call.',
+              'Welcome in.',
+              'Yep, on the list.',
+            ]),
+          }
+        : {
+            mood: 'pleased',
+            line: vary(n, [
+              'Correct. Not tonight.',
+              'Right, send them home.',
+              'Nice. Not on the list.',
+            ]),
+          };
     case 'wrong':
       return f.admitted
-        ? { mood: 'cross', line: vary(n, ['Hey! They were on the list!', 'You turned away a VIP!']) }
-        : { mood: 'cross', line: vary(n, ["They're NOT on the list!", 'Who let THEM in?']) };
+        ? {
+            mood: 'cross',
+            line: vary(n, [
+              'Hey! They were on the list!',
+              'You turned away a VIP!',
+            ]),
+          }
+        : {
+            mood: 'cross',
+            line: vary(n, ["They're NOT on the list!", 'Who let THEM in?']),
+          };
     case 'examFailed':
-      return { mood: 'cross', line: `${f.wrong} wrong. Back to the door (+${FAILED_CALL_PENALTY}).` };
+      return {
+        mood: 'cross',
+        line: `${f.wrong} wrong. Back to the door (+${FAILED_CALL_PENALTY}).`,
+      };
   }
+};
+
+/** The sound for what just happened between two states of the night. */
+const soundFor = (prev: PublicPlay, next: PublicPlay): (() => void) | null => {
+  if (next.phase === 'done' && prev.phase !== 'done')
+    return next.outcome === 'cracked' ? sfx.cracked : sfx.busted;
+  if (next.phase === 'exam' && prev.phase !== 'exam') return sfx.exam;
+  if (next.phase === 'exam') return sfx.tick;
+  if (next.feedback?.kind === 'examFailed') return sfx.examFailed;
+  if (next.feedback?.kind === 'right') return sfx.right;
+  if (next.feedback?.kind === 'wrong') return sfx.wrong;
+  return null;
 };
 
 export const Door = ({
@@ -59,6 +111,18 @@ export const Door = ({
   const [me, setMe] = useState<Me>(initial.me);
   const [leaving, setLeaving] = useState<Leaving>(null);
   const [busy, setBusy] = useState(false);
+  const [muted, setMutedState] = useState(isMuted);
+  const [celebrate, setCelebrate] = useState(false);
+  const toggleMute = () => {
+    setMuted(!muted);
+    setMutedState(!muted);
+  };
+  const [showHow, setShowHow] = useState(
+    () =>
+      !hasSeenHowTo() &&
+      initial.play.phase === 'line' &&
+      initial.play.history.length === 0
+  );
   const mounted = useRef(true);
   useEffect(() => {
     mounted.current = true;
@@ -71,11 +135,17 @@ export const Door = ({
     async (m: MoveRequest, animate: Leaving) => {
       if (busy) return;
       setBusy(true);
-      if (animate) setLeaving(animate);
+      if (animate) {
+        setLeaving(animate);
+        (animate === 'in' ? sfx.letIn : sfx.turnAway)();
+      }
       const wait = new Promise((r) => setTimeout(r, animate ? LEAVE_MS : 0));
       try {
         const [res] = await Promise.all([backend.move(m), wait]);
         if (!mounted.current) return;
+        soundFor(play, res.play)?.();
+        if (play.phase !== 'done' && res.play.outcome === 'cracked')
+          setCelebrate(true);
         setPlay(res.play);
         setEnding(res.ending);
         setMe(res.me);
@@ -88,16 +158,19 @@ export const Door = ({
         }
       }
     },
-    [backend, busy, onToast]
+    [backend, busy, onToast, play]
   );
 
   const { current, phase } = play;
   const commit = useCallback(
     (said: boolean) => {
-      if (!current || phase === 'done') return;
-      void send({ type: phase === 'exam' ? 'answer' : 'judge', said }, said ? 'in' : 'out');
+      if (!current || phase === 'done' || showHow) return;
+      void send(
+        { type: phase === 'exam' ? 'answer' : 'judge', said },
+        said ? 'in' : 'out'
+      );
     },
-    [current, phase, send]
+    [current, phase, send, showHow]
   );
 
   const callIt = useCallback(() => void send({ type: 'callIt' }, null), [send]);
@@ -106,7 +179,13 @@ export const Door = ({
   // network failure leaves the "cracked it" button to retry instead of looping.
   const autoCalled = useRef<PublicPlay | null>(null);
   useEffect(() => {
-    if (play.phase !== 'line' || play.lineAt < LINE_LENGTH || busy || autoCalled.current === play) return;
+    if (
+      play.phase !== 'line' ||
+      play.lineAt < LINE_LENGTH ||
+      busy ||
+      autoCalled.current === play
+    )
+      return;
     autoCalled.current = play;
     const t = window.setTimeout(callIt, 0);
     return () => window.clearTimeout(t);
@@ -124,23 +203,49 @@ export const Door = ({
   const owner = ownerSays(play);
   const inExam = play.phase === 'exam';
   const firstGuest = play.history.length === 0 && play.phase === 'line';
-  const canCall = play.phase === 'line' && play.lineAt >= MIN_GUESTS_BEFORE_CALL;
+  const canCall =
+    play.phase === 'line' && play.lineAt >= MIN_GUESTS_BEFORE_CALL;
 
   return (
-    <div className="h-full flex flex-col max-w-[480px] mx-auto">
+    <div className="relative h-full flex flex-col max-w-[480px] mx-auto">
+      {showHow && <HowToPlay onDone={() => setShowHow(false)} />}
+      {celebrate && <Confetti />}
       <header className="flex items-center justify-between px-4 pt-3 pb-1">
-        <div>
-          <h1 className="neon neon-flicker text-lg leading-none">Not On The List</h1>
-          <p className="text-[11px] font-bold text-muted mt-1">
-            Night #{night.number} · {TIER_NAMES[night.tier]}
-            {!night.isToday && ' · past night'}
-          </p>
+        <div className="flex items-center gap-2">
+          <button
+            className="w-7 h-7 shrink-0 rounded-full border-2 border-muted/40 text-muted font-extrabold text-sm hover:text-cream hover:border-cream"
+            onClick={() => setShowHow(true)}
+            aria-label="How to play"
+          >
+            ?
+          </button>
+          <button
+            className="w-7 h-7 shrink-0 rounded-full border-2 border-muted/40 text-xs hover:border-cream"
+            onClick={toggleMute}
+            aria-label={muted ? 'Turn sound on' : 'Turn sound off'}
+            aria-pressed={!muted}
+          >
+            {muted ? '🔇' : '🔊'}
+          </button>
+          <div>
+            <h1 className="neon neon-flicker text-lg leading-none">
+              Not On The List
+            </h1>
+            <p className="text-[11px] font-bold text-muted mt-1">
+              Night #{night.number} · {TIER_NAMES[night.tier]}
+              {!night.isToday && ' · past night'}
+            </p>
+          </div>
         </div>
         {play.phase !== 'done' ? (
           <div className="text-right">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-muted">{inExam ? 'Exam' : 'Guest'}</p>
+            <p className="text-[11px] font-bold uppercase tracking-wider text-muted">
+              {inExam ? 'Exam' : 'Guest'}
+            </p>
             <p className="font-display text-lg leading-none">
-              {inExam ? `${play.examAt + 1}/${EXAM_LENGTH}` : `${Math.min(play.lineAt + 1, LINE_LENGTH)}/${LINE_LENGTH}`}
+              {inExam
+                ? `${play.examAt + 1}/${EXAM_LENGTH}`
+                : `${Math.min(play.lineAt + 1, LINE_LENGTH)}/${LINE_LENGTH}`}
             </p>
           </div>
         ) : (
@@ -182,12 +287,23 @@ export const Door = ({
           >
             <Rope />
             {play.current && (
-              <div key={`${play.phase}-${play.history.length}-${play.examAt}`} className="pop-in relative z-10 mb-3">
-                <SwipeCard guest={play.current} leaving={leaving} disabled={busy} onCommit={commit} />
+              <div
+                key={`${play.phase}-${play.history.length}-${play.examAt}`}
+                className="pop-in relative z-10 mb-3"
+              >
+                <SwipeCard
+                  guest={play.current}
+                  leaving={leaving}
+                  disabled={busy}
+                  onCommit={commit}
+                />
               </div>
             )}
             {firstGuest && !leaving && (
-              <div className="absolute bottom-6 left-1/2 -translate-x-[70px] z-20 pointer-events-none text-3xl hint-swipe" aria-hidden="true">
+              <div
+                className="absolute bottom-6 left-1/2 -translate-x-[70px] z-20 pointer-events-none text-3xl hint-swipe"
+                aria-hidden="true"
+              >
                 👆
               </div>
             )}
@@ -219,10 +335,16 @@ export const Door = ({
                 onClick={callIt}
                 disabled={!canCall || busy}
               >
-                {canCall ? "🔑 I've cracked the rule" : `🔑 Call it after ${MIN_GUESTS_BEFORE_CALL - play.lineAt} more`}
+                {canCall
+                  ? "🔑 I've cracked the rule"
+                  : `🔑 Call it after ${MIN_GUESTS_BEFORE_CALL - play.lineAt} more`}
               </button>
             )}
-            {inExam && <p className="text-center text-sm font-bold text-neon-2 pt-3">No feedback until the end. Trust your rule.</p>}
+            {inExam && (
+              <p className="text-center text-sm font-bold text-neon-2 pt-3">
+                No feedback until the end. Trust your rule.
+              </p>
+            )}
           </div>
 
           <div className="pb-3">
