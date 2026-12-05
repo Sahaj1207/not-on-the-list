@@ -82,9 +82,11 @@ Can you work the door? ${postLink() ?? ''}`.trim();
   const copied = await copyText(withLink);
   if (!isLocalPreview()) {
     try {
+      // Reddit's sheet shows its own "copied" toast, so we stay quiet.
       await showShareSheet({ title: 'Not On The List', text: withLink });
+      return null;
     } catch {
-      // the copy above still stands
+      // no sheet: fall through and tell the player ourselves
     }
   }
   return copied ? 'Copied your result with a link' : withLink;
