@@ -17,10 +17,25 @@ export const Splash = () => {
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
-    void getBackend()
-      .then((b) => b.splash())
-      .then(setData)
-      .catch(() => setFailed(true));
+    const load = () =>
+      void getBackend()
+        .then((b) => b.splash())
+        .then((d) => {
+          setData(d);
+          setFailed(false);
+        })
+        .catch(() => setFailed(true));
+    load();
+    // Coming back from the game (or another tab) shows the fresh result and stats.
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') load();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('focus', load);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('focus', load);
+    };
   }, []);
 
   const day = data ? WEEKDAYS[new Date(`${data.night.dateKey}T00:00:00Z`).getUTCDay()] : '';
@@ -49,7 +64,7 @@ export const Splash = () => {
       <div className="w-full max-w-[340px] text-center">
         <p className="text-[13px] text-muted font-bold mb-2 h-5">
           {failed
-            ? 'Could not reach the door. Pull to refresh.'
+            ? 'Could not reach the door. Reload to try again.'
             : stats && stats.plays > 0
               ? `${stats.plays} bouncer${stats.plays === 1 ? '' : 's'} tonight · ${Math.round((stats.cracked / stats.plays) * 100)}% cracked it`
               : data

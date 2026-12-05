@@ -29,6 +29,8 @@ import { describeRule } from './rules.ts';
 export type Store = {
   get(key: string): Promise<string | undefined>;
   set(key: string, value: string): Promise<void>;
+  /** Atomic add; returns the new value. Used to claim one-time actions. */
+  incrBy(key: string, by: number): Promise<number>;
   hIncrBy(key: string, field: string, by: number): Promise<number>;
   hGetAll(key: string): Promise<Record<string, string>>;
   zAdd(key: string, member: string, score: number): Promise<void>;
@@ -103,7 +105,11 @@ const keys = {
   stats: (d: string) => `stats:${d}`,
   board: (d: string) => `board:${d}`,
   commented: (d: string, u: string) => `commented:${d}:${u}`,
+  finished: (d: string, u: string) => `finished:${d}:${u}`,
 };
+
+/** True for exactly one caller, even when requests race. */
+const claimOnce = async (store: Store, key: string): Promise<boolean> => (await store.incrBy(key, 1)) === 1;
 
 const readJson = async <T>(store: Store, key: string, fallback: () => T): Promise<T> => {
   const raw = await store.get(key);
@@ -197,7 +203,7 @@ const endingFor = async (
     beat: beatShare(stats, s),
     stats,
     leaders,
-    commented: Boolean(commented),
+    commented: Number(commented ?? 0) > 0,
   };
 };
 
@@ -273,7 +279,8 @@ export const move = async (
 
   let u = await readUser(store, who.userKey);
   let finished: Finished | null = null;
-  if (before.phase !== 'done' && after.phase === 'done') {
+  // Two racing requests can both see the night end; only one records it.
+  if (before.phase !== 'done' && after.phase === 'done' && (await claimOnce(store, keys.finished(dateKey, who.userKey)))) {
     u = await recordFinish(store, night, after, who, u, today);
     finished = { state: after, me: toMe(u, who.username, today), firstFinish: true };
   }
@@ -318,12 +325,12 @@ const recordFinish = async (
 };
 
 /** Marks the result comment as posted. Returns false if it already was. */
-export const claimComment = async (store: Store, dateKey: string, userKey: string): Promise<boolean> => {
-  const key = keys.commented(dateKey, userKey);
-  if (await store.get(key)) return false;
-  await store.set(key, '1');
-  return true;
-};
+export const claimComment = (store: Store, dateKey: string, userKey: string): Promise<boolean> =>
+  claimOnce(store, keys.commented(dateKey, userKey));
+
+/** Gives the claim back when posting the comment failed, so the player can retry. */
+export const releaseComment = (store: Store, dateKey: string, userKey: string): Promise<void> =>
+  store.set(keys.commented(dateKey, userKey), '0');
 
 export const finishedState = async (store: Store, dateKey: string, userKey: string): Promise<PlayState> =>
   loadPlay(store, dateKey, userKey);

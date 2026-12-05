@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { memoryStore } from './memoryStore.ts';
-import { getNight, init, move, type Who } from './service.ts';
+import { claimComment, getNight, init, move, releaseComment, type Who } from './service.ts';
 import { admits } from './rules.ts';
 
 const D1 = '2026-12-08';
@@ -87,4 +87,27 @@ test('each community gets its own secret salt', async () => {
   assert.equal(await saltOf(a), sa);
   assert.notEqual(await saltOf(b), sa);
   assert.notDeepEqual(getNight(D1, sa).line, getNight(D1).line);
+});
+
+test('a final answer sent twice at once is recorded once', async () => {
+  const store = freshStore();
+  const who = { userKey: 'u9', username: 'dave' };
+  const night = getNight(D1);
+  for (let i = 0; i < 6; i++) await move(store, D1, who, { type: 'judge', said: admits(night.rule, night.line[i]!) }, D1);
+  let res = await move(store, D1, who, { type: 'callIt' }, D1);
+  while (res.play.examAt < 5) res = await move(store, D1, who, { type: 'answer', said: admits(night.rule, res.play.current!) }, D1);
+  const last = { type: 'answer' as const, said: admits(night.rule, res.play.current!) };
+  const [x, y] = await Promise.all([move(store, D1, who, last, D1), move(store, D1, who, last, D1)]);
+  assert.equal([x.finished, y.finished].filter(Boolean).length, 1);
+  const after = await init(store, D1, who, D1);
+  assert.equal(after.ending?.stats.plays, 1);
+  assert.equal(after.me.streak, 1);
+});
+
+test('a comment can be claimed once, and again after a failed post', async () => {
+  const store = freshStore();
+  const both = await Promise.all([claimComment(store, D1, 'u1'), claimComment(store, D1, 'u1')]);
+  assert.deepEqual(both.sort(), [false, true]);
+  await releaseComment(store, D1, 'u1');
+  assert.equal(await claimComment(store, D1, 'u1'), true);
 });

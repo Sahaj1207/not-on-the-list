@@ -10,6 +10,11 @@ export const memoryStore = (): Store => {
     set: async (k, v) => {
       kv.set(k, v);
     },
+    incrBy: async (k, by) => {
+      const v = Number(kv.get(k) ?? 0) + by;
+      kv.set(k, String(v));
+      return v;
+    },
     hIncrBy: async (k, f, by) => {
       const h = hashes.get(k) ?? new Map<string, number>();
       const v = (h.get(f) ?? 0) + by;

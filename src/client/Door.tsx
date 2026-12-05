@@ -102,9 +102,12 @@ export const Door = ({
 
   const callIt = useCallback(() => void send({ type: 'callIt' }, null), [send]);
 
-  // When the line runs out, the exam starts by itself.
+  // When the line runs out, the exam starts by itself: once per state, so a
+  // network failure leaves the "cracked it" button to retry instead of looping.
+  const autoCalled = useRef<PublicPlay | null>(null);
   useEffect(() => {
-    if (play.phase !== 'line' || play.lineAt < LINE_LENGTH || busy) return;
+    if (play.phase !== 'line' || play.lineAt < LINE_LENGTH || busy || autoCalled.current === play) return;
+    autoCalled.current = play;
     const t = window.setTimeout(callIt, 0);
     return () => window.clearTimeout(t);
   }, [play, busy, callIt]);

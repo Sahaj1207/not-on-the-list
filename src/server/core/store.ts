@@ -7,6 +7,7 @@ export const redisStore: Store = {
   set: async (key, value) => {
     await redis.set(key, value);
   },
+  incrBy: (key, by) => redis.incrBy(key, by),
   hIncrBy: (key, field, by) => redis.hIncrBy(key, field, by),
   hGetAll: (key) => redis.hGetAll(key),
   zAdd: async (key, member, score) => {

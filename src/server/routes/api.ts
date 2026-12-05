@@ -14,6 +14,7 @@ import {
   init,
   nightOf,
   move,
+  releaseComment,
   shareTextFor,
   splash,
   todayKey,
@@ -104,7 +105,7 @@ api.post('/comment', async (c) => {
     return c.json<CommentResponse>({ ok: true, message: 'Posted to the comments!' });
   } catch (e) {
     console.error('comment failed', e);
-    await redisStore.set(`commented:${dateKey}:${who.userKey}`, '');
+    await releaseComment(redisStore, dateKey, who.userKey);
     return fail(c, 500, 'Could not post the comment');
   }
 });
