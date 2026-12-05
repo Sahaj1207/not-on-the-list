@@ -109,7 +109,7 @@ export const describeLiteral = (lit: Literal): string => {
           return `${no ? "don't wear" : 'wear'} ${PATTERN_WORDS[atom.value]}`;
         case 'color':
           return `${no ? "don't wear" : 'wear'} ${atom.value}`;
-        case 'shape':
+        default: // shape
           return `${no ? "aren't" : 'are'} ${BUILD_WORDS[atom.value]}`;
       }
     case 'has':
