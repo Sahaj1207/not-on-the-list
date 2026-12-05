@@ -12,6 +12,7 @@ import {
   FAILED_CALL_PENALTY,
   MIN_GUESTS_BEFORE_CALL,
 } from '../shared/game/play';
+import { Beams, ClubDoor, Queue } from './components/Club';
 import { Confetti } from './components/Confetti';
 import { Evidence } from './components/Evidence';
 import { hasSeenHowTo, HowToPlay } from './components/HowToPlay';
@@ -23,7 +24,8 @@ import { SwipeCard, type Leaving } from './components/SwipeCard';
 import type { Backend } from './lib/backend';
 import { isMuted, setMuted, sfx } from './lib/sound';
 
-const LEAVE_MS = 240;
+/** How long a guest takes to leave; matches .guest-in / .guest-out. */
+const LEAVE_MS = 520;
 
 const vary = (n: number, options: string[]) =>
   options[n % options.length] ?? '';
@@ -326,11 +328,20 @@ export const Door = ({
                 : 'radial-gradient(ellipse at 50% 70%, rgba(255,79,163,0.22), transparent 62%)',
             }}
           >
-            <Rope />
+            <Beams tint={inExam ? '#ffd84a' : '#ff4fa3'} />
+            <ClubDoor open={leaving === 'in'} />
+            <Queue
+              count={
+                inExam
+                  ? EXAM_LENGTH - play.examAt - 1
+                  : LINE_LENGTH - play.lineAt - 1
+              }
+            />
+            <Rope open={leaving === 'in'} />
             {play.current && (
               <div
                 key={`${play.phase}-${play.history.length}-${play.examAt}`}
-                className="pop-in relative z-10 mb-3"
+                className="relative z-10 mb-3"
               >
                 <SwipeCard
                   guest={play.current}

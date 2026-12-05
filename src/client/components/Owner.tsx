@@ -49,8 +49,10 @@ export const OwnerFace = ({
           fill="none"
         />
       ))}
-      <circle cx={21} cy={25} r={2.6} fill={INK} />
-      <circle cx={35} cy={25} r={2.6} fill={INK} />
+      <g className="owner-blink">
+        <circle cx={21} cy={25} r={2.6} fill={INK} />
+        <circle cx={35} cy={25} r={2.6} fill={INK} />
+      </g>
       <path
         d="M18 31 Q23 28 28 31 Q33 28 38 31 Q33 34 28 32 Q23 34 18 31 Z"
         fill="#3a2a5e"
@@ -76,12 +78,14 @@ export const OwnerFace = ({
 
 export const Owner = ({ mood, line }: { mood: Mood; line: string }) => (
   <div className="flex items-center gap-2.5 px-3" aria-live="polite">
-    <OwnerFace
-      mood={mood}
-      className={`w-11 h-11 shrink-0 ${mood === 'cross' ? 'shake' : ''}`}
-    />
+    <span key={`face:${line}`} className="owner-talk shrink-0">
+      <OwnerFace
+        mood={mood}
+        className={`block w-11 h-11 ${mood === 'cross' ? 'shake' : ''}`}
+      />
+    </span>
     <div
-      key={line}
+      key={`line:${line}`}
       className="pop-in relative rounded-2xl rounded-bl-sm bg-cream text-ink px-3 py-1.5 text-[15px] font-bold leading-snug shadow-[0_3px_0_rgba(0,0,0,0.35)]"
     >
       {line}

@@ -75,7 +75,8 @@ export const Splash = () => {
         {data && (
           <GuestArt
             guest={data.firstGuest}
-            className="relative z-10 h-[min(150px,38vh)] w-auto mb-2 bob"
+            alive
+            className="relative z-10 h-[min(150px,38vh)] w-auto mb-2"
           />
         )}
         <div className="absolute top-1 left-1/2 -translate-x-1/2 bg-cream text-ink text-[13px] font-bold rounded-2xl px-3 py-1 whitespace-nowrap shadow-[0_3px_0_rgba(0,0,0,0.35)]">

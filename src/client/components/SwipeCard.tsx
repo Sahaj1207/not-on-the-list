@@ -1,14 +1,18 @@
-import { useRef, useState, type PointerEvent } from 'react';
+import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import type { Guest } from '../../shared/game/guest';
-import { GuestArt } from './GuestArt';
+import { GuestArt, type Expression } from './GuestArt';
 
 const THRESHOLD = 80;
+/** Matches .guest-enter in index.css. */
+const ENTER_MS = 460;
 
 export type Leaving = 'in' | 'out' | null;
 
 /**
- * The guest at the door. Drag right to let them in, left to turn them away.
- * `leaving` animates the card off-screen after a decision from any input.
+ * The guest at the door. They walk up from the queue, breathe and look
+ * around while you decide, and react on the way out: a hop through the club
+ * door when let in, a slump and a long walk home when turned away.
+ * Drag right to let them in, left to turn them away.
  */
 export const SwipeCard = ({
   guest,
@@ -24,6 +28,17 @@ export const SwipeCard = ({
   const [dx, setDx] = useState(0);
   const [dragging, setDragging] = useState(false);
   const start = useRef<number | null>(null);
+  const el = useRef<HTMLDivElement>(null);
+  const [entering, setEntering] = useState(true);
+  useEffect(() => {
+    const t = window.setTimeout(() => setEntering(false), ENTER_MS);
+    return () => window.clearTimeout(t);
+  }, []);
+
+  // The exit starts from wherever the drag left the guest.
+  useEffect(() => {
+    if (leaving) el.current?.style.setProperty('--from', `${dx}px`);
+  }, [leaving, dx]);
 
   const down = (e: PointerEvent<HTMLDivElement>) => {
     if (disabled || leaving) return;
@@ -43,19 +58,32 @@ export const SwipeCard = ({
     else setDx(0);
   };
 
-  const offset = leaving === 'in' ? 420 : leaving === 'out' ? -420 : dx;
-  const tilt = offset / 14;
   const lean = Math.max(-1, Math.min(1, dx / THRESHOLD));
+  const expression: Expression =
+    leaving === 'in'
+      ? 'happy'
+      : leaving === 'out'
+        ? 'sad'
+        : lean > 0.3
+          ? 'happy'
+          : lean < -0.3
+            ? 'worried'
+            : 'neutral';
+  const motion = leaving
+    ? `guest-${leaving} walking`
+    : entering
+      ? 'guest-enter walking'
+      : '';
 
   return (
     <div
-      className="relative touch-none select-none cursor-grab active:cursor-grabbing"
+      ref={el}
+      className={`relative touch-none select-none cursor-grab active:cursor-grabbing ${motion}`}
       style={{
-        transform: `translateX(${offset}px) rotate(${tilt}deg)`,
+        transform: `translateX(${dx}px) rotate(${dx / 40}deg)`,
         transition: dragging
           ? 'none'
           : 'transform 260ms cubic-bezier(0.2, 0.8, 0.3, 1)',
-        opacity: leaving ? 0 : 1,
       }}
       onPointerDown={down}
       onPointerMove={move}
@@ -64,20 +92,22 @@ export const SwipeCard = ({
     >
       <GuestArt
         guest={guest}
+        alive
+        expression={expression}
         className="w-[min(58vw,230px,30dvh)] h-auto drop-shadow-[0_10px_18px_rgba(0,0,0,0.45)]"
       />
       <Stamp
         text="LET IN"
         color="var(--color-in)"
         side="left"
-        show={lean > 0.25}
+        show={!leaving && lean > 0.25}
         strength={lean}
       />
       <Stamp
         text="NOPE"
         color="var(--color-out)"
         side="right"
-        show={lean < -0.25}
+        show={!leaving && lean < -0.25}
         strength={-lean}
       />
     </div>

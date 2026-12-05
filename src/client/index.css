@@ -130,6 +130,211 @@ body {
   animation: hint-swipe 1.8s ease-in-out infinite;
 }
 
+/* ------------------------------------------------------------------ */
+/* Guests as people: breathing, blinking, glancing, walking, reacting. */
+/* ------------------------------------------------------------------ */
+.g-rig,
+.g-blink,
+.g-look,
+.g-foot-l,
+.g-foot-r {
+  transform-box: fill-box;
+}
+.g-rig {
+  transform-origin: 50% 100%;
+}
+.g-blink {
+  transform-origin: 50% 50%;
+}
+.alive .g-rig {
+  animation: breathe 2.8s ease-in-out infinite;
+}
+.alive .g-blink {
+  animation: blink 4.6s infinite;
+}
+.alive .g-look {
+  animation: glance 7.5s ease-in-out infinite;
+}
+@keyframes breathe {
+  0%,
+  100% {
+    transform: scale(1, 1);
+  }
+  50% {
+    transform: scale(1.012, 1.032);
+  }
+}
+@keyframes blink {
+  0%,
+  91%,
+  97%,
+  100% {
+    transform: scaleY(1);
+  }
+  94% {
+    transform: scaleY(0.08);
+  }
+}
+@keyframes glance {
+  0%,
+  30%,
+  86%,
+  100% {
+    transform: translateX(0);
+  }
+  36%,
+  52% {
+    transform: translateX(2.2px);
+  }
+  60%,
+  78% {
+    transform: translateX(-2.2px);
+  }
+}
+
+/* Walking: the body bobs and sways, feet take turns. */
+.walking .g-rig {
+  animation: step-bob 0.3s ease-in-out infinite;
+}
+.walking .g-foot-l {
+  animation: foot 0.3s ease-in-out infinite;
+}
+.walking .g-foot-r {
+  animation: foot 0.3s ease-in-out -0.15s infinite;
+}
+@keyframes step-bob {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-2deg);
+  }
+  50% {
+    transform: translateY(-5px) rotate(2deg);
+  }
+}
+@keyframes foot {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-5px);
+  }
+}
+
+/* The guest at the door: walks up from the queue on the right. */
+.guest-enter {
+  animation: guest-enter 0.46s cubic-bezier(0.3, 0.7, 0.4, 1) both;
+}
+@keyframes guest-enter {
+  from {
+    transform: translateX(150%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+/* Let in: a happy hop, then through the club door. */
+.guest-in {
+  transform-origin: 50% 100%;
+  animation: guest-in 0.52s ease-in both;
+}
+@keyframes guest-in {
+  0% {
+    transform: translateX(var(--from, 0px)) translateY(0) scale(1);
+    opacity: 1;
+  }
+  22% {
+    transform: translateX(calc(var(--from, 0px) * 0.4)) translateY(-20px)
+      scale(1.05, 0.97);
+  }
+  40% {
+    transform: translateX(0) translateY(0) scale(1.03, 0.96);
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(0) translateY(-40px) scale(0.42);
+    opacity: 0;
+  }
+}
+
+/* Turned away: a slump, a turn, and a long walk home. */
+.guest-out {
+  transform-origin: 50% 100%;
+  animation: guest-out 0.52s ease-in both;
+}
+@keyframes guest-out {
+  0% {
+    transform: translateX(var(--from, 0px)) scale(1, 1);
+    opacity: 1;
+  }
+  20% {
+    transform: translateX(var(--from, 0px)) scale(1.03, 0.9);
+  }
+  34% {
+    transform: translateX(var(--from, 0px)) scale(-1, 0.97);
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(-170%) scale(-1, 1);
+    opacity: 0;
+  }
+}
+
+/* Shadows waiting in line behind the rope. */
+.queue-bob {
+  animation: queue-bob 2.4s ease-in-out infinite;
+  transform-origin: 50% 100%;
+}
+@keyframes queue-bob {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-1.5deg);
+  }
+  50% {
+    transform: translateY(-3px) rotate(1.5deg);
+  }
+}
+
+/* Club lights sweeping slowly over the door. */
+.beam {
+  transform-origin: 50% 0;
+  animation: sweep 9s ease-in-out infinite alternate;
+}
+@keyframes sweep {
+  from {
+    transform: rotate(-24deg);
+  }
+  to {
+    transform: rotate(24deg);
+  }
+}
+
+/* The owner: blinks, and bobs when he speaks. */
+.owner-blink {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  animation: blink 5.3s infinite;
+}
+.owner-talk {
+  animation: owner-talk 0.42s ease-out;
+  transform-origin: 50% 100%;
+}
+@keyframes owner-talk {
+  0% {
+    transform: translateY(0) scale(1);
+  }
+  30% {
+    transform: translateY(-4px) scale(1.04, 0.97);
+  }
+  60% {
+    transform: translateY(0) scale(0.98, 1.02);
+  }
+  100% {
+    transform: none;
+  }
+}
+
 /* Confetti: shoots up from the card, then falls with gravity-ish easing. */
 .confetti-piece {
   position: absolute;
@@ -156,7 +361,8 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .confetti {
+  .confetti,
+  .beam {
     display: none;
   }
 
