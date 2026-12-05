@@ -335,6 +335,43 @@ body {
   }
 }
 
+/* The street: twinkling stars, a shimmer on the wet pavement, and party
+   lights cycling through the open door. */
+.twinkle {
+  animation: twinkle 3.2s ease-in-out infinite;
+}
+@keyframes twinkle {
+  0%,
+  100% {
+    opacity: 0.9;
+  }
+  50% {
+    opacity: 0.25;
+  }
+}
+.shimmer {
+  animation: shimmer 2.6s ease-in-out infinite;
+}
+@keyframes shimmer {
+  0%,
+  100% {
+    opacity: 0.3;
+    transform: scaleX(0.8);
+  }
+  50% {
+    opacity: 0.8;
+    transform: scaleX(1);
+  }
+}
+.party {
+  animation: party 0.5s steps(4) infinite;
+}
+@keyframes party {
+  to {
+    filter: hue-rotate(360deg);
+  }
+}
+
 /* Confetti: shoots up from the card, then falls with gravity-ish easing. */
 .confetti-piece {
   position: absolute;
@@ -362,7 +399,9 @@ body {
 
 @media (prefers-reduced-motion: reduce) {
   .confetti,
-  .beam {
+  .beam,
+  .twinkle,
+  .shimmer {
     display: none;
   }
 

@@ -13,6 +13,7 @@ import {
   MIN_GUESTS_BEFORE_CALL,
 } from '../shared/game/play';
 import { Beams, ClubDoor, Queue } from './components/Club';
+import { Street } from './components/Street';
 import { Confetti } from './components/Confetti';
 import { Evidence } from './components/Evidence';
 import { hasSeenHowTo, HowToPlay } from './components/HowToPlay';
@@ -154,7 +155,10 @@ export const Door = ({
       setBusy(true);
       if (animate) {
         setLeaving(animate);
-        (animate === 'in' ? sfx.letIn : sfx.turnAway)();
+        if (animate === 'in') {
+          sfx.letIn();
+          sfx.music();
+        } else sfx.turnAway();
       }
       const wait = new Promise((r) => setTimeout(r, animate ? LEAVE_MS : 0));
       try {
@@ -320,14 +324,16 @@ export const Door = ({
             </ul>
           )}
 
-          <main
-            className="relative flex-1 min-h-[150px] flex items-end justify-center overflow-hidden"
-            style={{
-              background: inExam
-                ? 'radial-gradient(ellipse at 50% 70%, rgba(255,216,74,0.22), transparent 60%)'
-                : 'radial-gradient(ellipse at 50% 70%, rgba(255,79,163,0.22), transparent 62%)',
-            }}
-          >
+          <main className="relative flex-1 min-h-[150px] flex items-end justify-center overflow-hidden">
+            <Street progress={inExam ? 1 : play.lineAt / LINE_LENGTH} />
+            <div
+              className="absolute inset-0 pointer-events-none"
+              style={{
+                background: inExam
+                  ? 'radial-gradient(ellipse at 50% 75%, rgba(255,216,74,0.22), transparent 60%)'
+                  : 'radial-gradient(ellipse at 50% 75%, rgba(255,79,163,0.2), transparent 62%)',
+              }}
+            />
             <Beams tint={inExam ? '#ffd84a' : '#ff4fa3'} />
             <ClubDoor open={leaving === 'in'} />
             <Queue

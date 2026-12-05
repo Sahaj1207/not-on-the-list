@@ -64,6 +64,7 @@ export const ClubDoor = ({ open }: { open: boolean }) => (
       height={126}
       rx={3}
       fill="url(#club-inside)"
+      className={open ? 'party' : ''}
       style={{ opacity: open ? 1 : 0.12, transition: 'opacity 180ms ease-out' }}
     />
 

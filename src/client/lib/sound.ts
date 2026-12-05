@@ -104,6 +104,45 @@ export const sfx = {
     noiseBurst(0.12, 500, 0.5);
     play([{ freq: 160, to: 70, dur: 0.14, type: 'sine', gain: 0.25 }]);
   },
+  /** The door opens: a burst of muffled club music, then it shuts. */
+  music: () => {
+    const a = audio();
+    if (!a) return;
+    const t0 = a.currentTime + 0.02;
+    const muffle = a.createBiquadFilter();
+    muffle.type = 'lowpass';
+    muffle.frequency.setValueAtTime(900, t0);
+    muffle.frequency.exponentialRampToValueAtTime(260, t0 + 0.55);
+    const out = a.createGain();
+    out.gain.setValueAtTime(0.0001, t0);
+    out.gain.exponentialRampToValueAtTime(0.5, t0 + 0.03);
+    out.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.6);
+    muffle.connect(out).connect(a.destination);
+    // Two kicks on the beat and a chord stab, heard through the door.
+    for (const at of [0, 0.25]) {
+      const kick = a.createOscillator();
+      const g = a.createGain();
+      kick.type = 'sine';
+      kick.frequency.setValueAtTime(130, t0 + at);
+      kick.frequency.exponentialRampToValueAtTime(45, t0 + at + 0.12);
+      g.gain.setValueAtTime(0.9, t0 + at);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + at + 0.16);
+      kick.connect(g).connect(muffle);
+      kick.start(t0 + at);
+      kick.stop(t0 + at + 0.18);
+    }
+    for (const f of [220, 277, 330]) {
+      const stab = a.createOscillator();
+      const g = a.createGain();
+      stab.type = 'sawtooth';
+      stab.frequency.value = f;
+      g.gain.setValueAtTime(0.12, t0 + 0.12);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.4);
+      stab.connect(g).connect(muffle);
+      stab.start(t0 + 0.12);
+      stab.stop(t0 + 0.42);
+    }
+  },
   /** The owner approves. */
   right: () => {
     play([
