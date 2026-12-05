@@ -29,7 +29,29 @@ export const askToLogIn = (): void => {
 export const mayCommentAsUser = async (e: Event): Promise<boolean> =>
   isLocalPreview() ? true : canRunAsUser(e);
 
+// Old-style copy through a hidden textarea; works in iframes where the
+// clipboard API is blocked, as long as it runs during the tap.
+const copyWithTextarea = (text: string): boolean => {
+  const area = document.createElement('textarea');
+  area.value = text;
+  area.setAttribute('readonly', '');
+  area.style.position = 'fixed';
+  area.style.opacity = '0';
+  document.body.appendChild(area);
+  area.select();
+  area.setSelectionRange(0, text.length);
+  let ok: boolean;
+  try {
+    ok = document.execCommand('copy');
+  } catch {
+    ok = false;
+  }
+  area.remove();
+  return ok;
+};
+
 export const copyText = async (text: string): Promise<boolean> => {
+  if (copyWithTextarea(text)) return true;
   try {
     await navigator.clipboard.writeText(text);
     return true;
@@ -49,18 +71,21 @@ export const postLink = (): string | null => {
 
 /**
  * Shares the result with a link to tonight's post: the phone's share sheet on
- * Reddit (which copies on desktop), the browser's elsewhere. Returns what the
+ * Reddit, after copying it to the clipboard. Returns what the
  * player should be told, or null if the sheet speaks for itself.
  */
 export const shareResult = async (text: string): Promise<string | null> => {
-  if (!isLocalPreview()) {
-    await showShareSheet({ title: 'Not On The List', text });
-    return null;
-  }
   const withLink = `${text}
 
 Can you work the door? ${postLink() ?? ''}`.trim();
-  return (await copyText(withLink))
-    ? 'Copied your result with a link'
-    : withLink;
+  // Copy first, while we are still inside the tap, then offer the sheet.
+  const copied = await copyText(withLink);
+  if (!isLocalPreview()) {
+    try {
+      await showShareSheet({ title: 'Not On The List', text: withLink });
+    } catch {
+      // the copy above still stands
+    }
+  }
+  return copied ? 'Copied your result with a link' : withLink;
 };
