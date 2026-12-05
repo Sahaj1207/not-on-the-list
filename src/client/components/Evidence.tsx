@@ -43,7 +43,7 @@ const Shelf = ({
     <ul className="flex flex-wrap gap-0.5">
       {items.map((v, i) => (
         <li key={i} className="relative pop-in">
-          <GuestArt guest={v.guest} className="w-11 h-auto" />
+          <GuestArt guest={v.guest} compact className="w-[52px] h-auto" />
           {v.said !== v.admitted && (
             // A square tag at the bottom-left, beside the legs, so it can't be mistaken for a
             // red balloon (round, held at the right).

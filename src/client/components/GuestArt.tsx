@@ -331,6 +331,7 @@ export const GuestArt = ({
   title,
   alive = false,
   expression = 'neutral',
+  compact = false,
 }: {
   guest: Guest;
   className?: string;
@@ -338,6 +339,8 @@ export const GuestArt = ({
   /** Breathing, blinking and glancing around. For the guest at the door. */
   alive?: boolean;
   expression?: Expression;
+  /** Trims the empty margins so the guest fills a small thumbnail. */
+  compact?: boolean;
 }) => {
   const id = useId().replace(/:/g, '');
   const b = BUILD[guest.shape];
@@ -361,7 +364,7 @@ export const GuestArt = ({
 
   return (
     <svg
-      viewBox="0 0 110 126"
+      viewBox={compact ? '12 0 94 126' : '0 0 110 126'}
       className={`${alive ? 'alive' : ''} ${className ?? ''}`}
       role="img"
       aria-label={title ?? describeGuest(guest)}
@@ -376,22 +379,23 @@ export const GuestArt = ({
             rx={torso.rx}
           />
         </clipPath>
+        {/* Bold enough to read on a thumbnail, on every outfit colour. */}
         <pattern
           id={`stripes-${id}`}
           width={10}
-          height={9}
+          height={10}
           patternUnits="userSpaceOnUse"
         >
-          <rect y={0} width={10} height={3.5} fill="rgba(27,16,48,0.28)" />
+          <rect y={0} width={10} height={4.5} fill="rgba(27,16,48,0.5)" />
         </pattern>
         <pattern
           id={`spots-${id}`}
-          width={13}
-          height={13}
+          width={16}
+          height={16}
           patternUnits="userSpaceOnUse"
         >
-          <circle cx={3.5} cy={3.5} r={2.6} fill="rgba(27,16,48,0.28)" />
-          <circle cx={10} cy={10} r={2.6} fill="rgba(27,16,48,0.28)" />
+          <circle cx={4} cy={4} r={3.6} fill="rgba(27,16,48,0.5)" />
+          <circle cx={12} cy={12} r={3.6} fill="rgba(27,16,48,0.5)" />
         </pattern>
       </defs>
 
