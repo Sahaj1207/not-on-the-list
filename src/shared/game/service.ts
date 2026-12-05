@@ -189,7 +189,8 @@ export const shareTextFor = (night: Night, s: PlayState): string => {
     s.outcome === 'cracked'
       ? `Not On The List #${night.number} 🚪 cracked in ${score(s)}`
       : `Not On The List #${night.number} 🚪 busted`;
-  return `${head}\n${resultGrid(s)}`;
+  // A blank line: Reddit joins single newlines into one line.
+  return `${head}\n\n${resultGrid(s)}`;
 };
 
 const endingFor = async (
