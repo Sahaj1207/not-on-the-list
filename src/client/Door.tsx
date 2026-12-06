@@ -324,7 +324,10 @@ export const Door = ({
             </ul>
           )}
 
-          <main className="relative flex-1 min-h-[150px] flex items-end justify-center overflow-hidden">
+          <main
+            className="relative flex-1 min-h-[150px] flex items-end justify-center overflow-hidden"
+            style={{ containerType: 'size' }}
+          >
             <Street progress={inExam ? 1 : play.lineAt / LINE_LENGTH} />
             <div
               className="absolute inset-0 pointer-events-none"

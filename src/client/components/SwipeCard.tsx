@@ -94,7 +94,7 @@ export const SwipeCard = ({
         guest={guest}
         alive
         expression={expression}
-        className="w-[min(58vw,230px,30dvh)] h-auto drop-shadow-[0_10px_18px_rgba(0,0,0,0.45)]"
+        className="w-[min(58vw,230px,76cqh)] h-auto drop-shadow-[0_10px_18px_rgba(0,0,0,0.45)]"
       />
       <Stamp
         text="LET IN"
