@@ -364,7 +364,7 @@ export const GuestArt = ({
 
   return (
     <svg
-      viewBox={compact ? '12 0 94 126' : '0 0 110 126'}
+      viewBox={compact ? '12 -22 94 148' : '0 -22 110 148'}
       className={`${alive ? 'alive' : ''} ${className ?? ''}`}
       role="img"
       aria-label={title ?? describeGuest(guest)}
